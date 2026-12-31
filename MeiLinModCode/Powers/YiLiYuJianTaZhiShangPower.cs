@@ -23,12 +23,8 @@ public class YiLiYuJianTaZhiShangPower : MeiLinModPower
         decimal amount,
         ValueProp props,
         Creature? dealer,
-#if STS2_115
         CardModel? cardSource,
         DamagePreviewTiming timing)
-#else
-        CardModel? cardSource)
-#endif
     {
         if (target != Owner || amount <= 0m)
             return amount;

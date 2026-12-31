@@ -70,7 +70,8 @@ public sealed class OptionalCombatAnimationPatchTests : CombatTestSuite
         Assert.Contains("MeiLinTarget.IsTarget(creature.Player)", source);
         Assert.Contains("return true;", source);
         Assert.Contains("MeiLinBattleAnimationService.ConsumeNextAttackSegment(creature)", source);
-        Assert.Contains("MeiLinAnimationSequenceManager.BeginAction($\"attack:{segment.Command}\")", source);
+        Assert.Contains("MeiLinPresentation.BeginAction(caster)", source);
+        Assert.Contains("actionScope.IsCurrent && caster.IsAlive", source);
         Assert.Contains("MeiLinAttackMovementController.MoveToTargetIfNeededAsync(caster, segment.Target)", source);
         Assert.Contains("if (segment.IsFirstSegment)", source);
         Assert.Contains("MeiLinAudioService.TryPlayAttackVoice(caster.Player)", source);
@@ -86,20 +87,20 @@ public sealed class OptionalCombatAnimationPatchTests : CombatTestSuite
 
         var source = File.ReadAllText(RepoFile("MeiLinModCode", "Vfx", "MeiLinAttackMovementController.cs"));
 
-        Assert.Contains("private const float AbandonedSegmentReturnPadSeconds = 0.25f;", source);
-        Assert.Contains("duration + AbandonedSegmentReturnPadSeconds", source);
+        Assert.Contains("CznCombatMotion.WaitForReturnAsync", source);
+        Assert.Contains("CznCombatQueue.ClassifyReady(queueSet.GetReadyAction(), caster.Player?.NetId)", source);
+        Assert.Contains("CznCombatQueue.ShouldDeferReturn(kind)", source);
+        Assert.Contains("scaledPlayDuration + AbandonedSegmentReturnPadSeconds * pace", source);
         Assert.Contains("interruptedCommandName: commandName", source);
         Assert.Contains("MeiLinBattleAnimationService.AbortActiveAttack(caster)", source);
         Assert.Contains("session.Version != version", source);
         Assert.DoesNotContain("!force && session.Version != version", source);
-        Assert.True(
-            source.IndexOf("if (session.Teleported)", StringComparison.Ordinal) <
-            source.IndexOf("if (target == null ||", StringComparison.Ordinal));
+        Assert.Contains("ReferenceEquals(session.CurrentTarget, target)", source);
         Assert.Contains("RestoreLayer(casterNode, session);", source);
         Assert.Contains("ResetSession(session);", source);
-        Assert.Contains("casterParent.MoveChild(casterNode, desiredIndex);", source);
-        Assert.Contains("session.OriginalSiblingIndex", source);
-        Assert.Contains("casterNode.ZIndex = Math.Max(casterNode.ZIndex, targetNode.ZIndex + 1);", source);
+        Assert.Contains("session.OriginalZIndex = model.ZIndex;", source);
+        Assert.Contains("model.ZIndex = session.OriginalZIndex;", source);
+        Assert.Contains("model.ZIndex = Math.Clamp(Math.Max(casterNode.ZIndex, targetNode.ZIndex) + 1, -4096, 4096);", source);
         Assert.DoesNotContain("CanvasLayer", source, StringComparison.Ordinal);
     }
 

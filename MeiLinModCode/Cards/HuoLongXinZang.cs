@@ -39,7 +39,6 @@ public class HuoLongXinZang() : MeiLinModCard(0, CardType.Skill, CardRarity.Rare
         await PlayerCmd.GainEnergy(DynamicVars.Energy.BaseValue, Owner);
     }
 
-#if STS2_109 || STS2_110 || STS2_111 || STS2_113 || STS2_114 || STS2_115
     protected override CardLocation GetResultLocationForCardPlay()
     {
         var result = base.GetResultLocationForCardPlay();
@@ -48,16 +47,6 @@ public class HuoLongXinZang() : MeiLinModCard(0, CardType.Skill, CardRarity.Rare
 
         return result;
     }
-#else
-    protected override (PileType, CardPilePosition) GetResultPileTypeAndPositionForCardPlay()
-    {
-        var result = base.GetResultPileTypeAndPositionForCardPlay();
-        if (result.Item1 == PileType.Discard)
-            return (PileType.Hand, result.Item2);
-
-        return result;
-    }
-#endif
 
     protected override void OnUpgrade()
     {

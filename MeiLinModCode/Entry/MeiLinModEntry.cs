@@ -31,6 +31,7 @@ public partial class MainFile : Node
 
     internal static void PreloadCharacterEffects()
     {
+        if (!cznlib.Warmup.CznWarmup.Enabled) return;
         if (_characterEffectsPreloaded)
             return;
         _characterEffectsPreloaded = true;

@@ -1,6 +1,8 @@
 <Project Sdk="Godot.NET.Sdk/4.5.1" InitialTargets="CheckDependencyPaths">
     <PropertyGroup>
         <TargetFramework>net9.0</TargetFramework>
+        <!-- SpineCSharp is built and shipped by cznlib only. -->
+        <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
         <Version>0.4.10</Version>
         <ImplicitUsings>true</ImplicitUsings>
         <Nullable>enable</Nullable> <!--Makes code analysis regarding null values stricter.-->
@@ -9,11 +11,7 @@
         <AppOutputBase>$(MSBuildProjectDirectory)\</AppOutputBase>
         <PathMap>$(AppOutputBase)=.\</PathMap>
         <Sts2TargetVersion Condition="'$(Sts2TargetVersion)' == ''">115</Sts2TargetVersion>
-        <MeiLinManifest>MeiLinMod.json</MeiLinManifest>
-        <MeiLinManifest Condition="'$(UseCznLib)' == 'true'">tools/cznlib/MeiLinMod.json</MeiLinManifest>
-        <RitsuLibVersion Condition="'$(UseCznLib)' == 'true'">0.6.26</RitsuLibVersion>
-        <DefineConstants Condition="'$(UseCznLib)' == 'true'">$(DefineConstants);MEILIN_CZNLIB</DefineConstants>
-        <RitsuLibVersion Condition="'$(RitsuLibVersion)' == ''">0.6.16</RitsuLibVersion>
+        <RitsuLibVersion Condition="'$(RitsuLibVersion)' == ''">0.6.26</RitsuLibVersion>
     </PropertyGroup>
 
     <!-- OS Detection -->
@@ -37,33 +35,9 @@
         <!-- If on Windows and Slay the Spire 2 is not installed in your default steam library, adjust the following.-->
         <SteamLibraryPath Condition="'$(SteamLibraryPath)' == ''">C:/Program Files (x86)/Steam/steamapps</SteamLibraryPath>
 
-        <!-- Supported versions default to the installed Steam copy. Override via -p:Sts2PathXXX=... or STS2_XXX_PATH when needed. -->
-        <Sts2Path103 Condition="'$(Sts2Path103)' == '' and '$(STS2_103_PATH)' != ''">$(STS2_103_PATH)</Sts2Path103>
-        <Sts2Path103 Condition="'$(Sts2Path103)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path103>
-        <Sts2Path107 Condition="'$(Sts2Path107)' == '' and '$(STS2_107_PATH)' != ''">$(STS2_107_PATH)</Sts2Path107>
-        <Sts2Path107 Condition="'$(Sts2Path107)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path107>
-        <Sts2Path108 Condition="'$(Sts2Path108)' == '' and '$(STS2_108_PATH)' != ''">$(STS2_108_PATH)</Sts2Path108>
-        <Sts2Path108 Condition="'$(Sts2Path108)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path108>
-        <Sts2Path109 Condition="'$(Sts2Path109)' == '' and '$(STS2_109_PATH)' != ''">$(STS2_109_PATH)</Sts2Path109>
-        <Sts2Path109 Condition="'$(Sts2Path109)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path109>
-        <Sts2Path110 Condition="'$(Sts2Path110)' == '' and '$(STS2_110_PATH)' != ''">$(STS2_110_PATH)</Sts2Path110>
-        <Sts2Path110 Condition="'$(Sts2Path110)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path110>
-        <Sts2Path111 Condition="'$(Sts2Path111)' == '' and '$(STS2_111_PATH)' != ''">$(STS2_111_PATH)</Sts2Path111>
-        <Sts2Path111 Condition="'$(Sts2Path111)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path111>
-        <Sts2Path113 Condition="'$(Sts2Path113)' == '' and '$(STS2_113_PATH)' != ''">$(STS2_113_PATH)</Sts2Path113>
-        <Sts2Path113 Condition="'$(Sts2Path113)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path113>
-        <Sts2Path114 Condition="'$(Sts2Path114)' == '' and '$(STS2_114_PATH)' != ''">$(STS2_114_PATH)</Sts2Path114>
-        <Sts2Path114 Condition="'$(Sts2Path114)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path114>
+        <!-- Version 115 defaults to the installed Steam copy. Override via -p:Sts2Path115=... or STS2_115_PATH when needed. -->
         <Sts2Path115 Condition="'$(Sts2Path115)' == '' and '$(STS2_115_PATH)' != ''">$(STS2_115_PATH)</Sts2Path115>
         <Sts2Path115 Condition="'$(Sts2Path115)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path115>
-        <Sts2Path Condition="'$(Sts2TargetVersion)' == '103'">$(Sts2Path103)</Sts2Path>
-        <Sts2Path Condition="'$(Sts2TargetVersion)' == '107'">$(Sts2Path107)</Sts2Path>
-        <Sts2Path Condition="'$(Sts2TargetVersion)' == '108'">$(Sts2Path108)</Sts2Path>
-        <Sts2Path Condition="'$(Sts2TargetVersion)' == '109'">$(Sts2Path109)</Sts2Path>
-        <Sts2Path Condition="'$(Sts2TargetVersion)' == '110'">$(Sts2Path110)</Sts2Path>
-        <Sts2Path Condition="'$(Sts2TargetVersion)' == '111'">$(Sts2Path111)</Sts2Path>
-        <Sts2Path Condition="'$(Sts2TargetVersion)' == '113'">$(Sts2Path113)</Sts2Path>
-        <Sts2Path Condition="'$(Sts2TargetVersion)' == '114'">$(Sts2Path114)</Sts2Path>
         <Sts2Path Condition="'$(Sts2TargetVersion)' == '115'">$(Sts2Path115)</Sts2Path>
         <LocalModsDirName Condition="'$(LocalModsDirName)' == '' and Exists('$(Sts2Path)/mods2')">mods2</LocalModsDirName>
         <LocalModsDirName Condition="'$(LocalModsDirName)' == ''">mods</LocalModsDirName>
@@ -102,20 +76,12 @@
         <!-- Diasble architecture mismatch warning; mods are ideally built for all platforms (MSIL)
              while your local StS2 version will be for your specific platform. -->
         <NoWarn>$(NoWarn);MSB3270</NoWarn>
-        <DefineConstants Condition="'$(Sts2TargetVersion)' == '103'">$(DefineConstants);STS2_103</DefineConstants>
-        <DefineConstants Condition="'$(Sts2TargetVersion)' == '107'">$(DefineConstants);STS2_107</DefineConstants>
-        <DefineConstants Condition="'$(Sts2TargetVersion)' == '108'">$(DefineConstants);STS2_108</DefineConstants>
-        <DefineConstants Condition="'$(Sts2TargetVersion)' == '109'">$(DefineConstants);STS2_109</DefineConstants>
-        <DefineConstants Condition="'$(Sts2TargetVersion)' == '110'">$(DefineConstants);STS2_110</DefineConstants>
-        <DefineConstants Condition="'$(Sts2TargetVersion)' == '111'">$(DefineConstants);STS2_111</DefineConstants>
-        <DefineConstants Condition="'$(Sts2TargetVersion)' == '113'">$(DefineConstants);STS2_113</DefineConstants>
-        <DefineConstants Condition="'$(Sts2TargetVersion)' == '114'">$(DefineConstants);STS2_114</DefineConstants>
         <DefineConstants Condition="'$(Sts2TargetVersion)' == '115'">$(DefineConstants);STS2_115</DefineConstants>
     </PropertyGroup>
 
-    <ItemGroup Condition="'$(UseCznLib)' == 'true'">
+    <ItemGroup>
         <ProjectReference Include="../cznlib/cznlib.csproj" Private="false"
-                          AdditionalProperties="CopyModOnBuild=false;RunPckExport=false;RitsuLibAutoCopy=false" />
+                          AdditionalProperties="CopyModOnBuild=false;RunPckExport=false;RitsuLibAutoCopy=false;Sts2DataDir=$(Sts2DataDir)" />
     </ItemGroup>
 
     <ItemGroup Condition="Exists('$(Sts2DataDir)') and '$(Configuration)' == 'Debug'">
@@ -179,24 +145,15 @@
     </ItemGroup>
 
     <ItemGroup>
-        <GodotExportIgnoreMarker Include="addons\auto_spine_skel_data\.gdignore" />
-        <GodotExportIgnoreMarker Include="addons\godot_mcp_server\.gdignore" />
-        <GodotExportIgnoreMarker Include="addons\spine_speed_inspector\.gdignore" />
-        <GodotExportIgnoreMarker Include="tools\.gdignore" />
-        <GodotExportIgnoreMarker Include="tmp\.gdignore" />
+        <GodotExportIgnoreMarker Include="addons\auto_spine_skel_data\.gdignore" Condition="!Exists('addons\auto_spine_skel_data\.gdignore')" />
+        <GodotExportIgnoreMarker Include="addons\godot_mcp_server\.gdignore" Condition="!Exists('addons\godot_mcp_server\.gdignore')" />
+        <GodotExportIgnoreMarker Include="addons\spine_speed_inspector\.gdignore" Condition="!Exists('addons\spine_speed_inspector\.gdignore')" />
+        <GodotExportIgnoreMarker Include="tools\.gdignore" Condition="!Exists('tools\.gdignore')" />
+        <GodotExportIgnoreMarker Include="tmp\.gdignore" Condition="!Exists('tmp\.gdignore')" />
     </ItemGroup>
 
     <Target Name="CheckDependencyPaths">
-        <Error Condition="'$(UseCznLib)' == 'true' and '$(Sts2TargetVersion)' != '115'" Text="The cznlib build requires Sts2TargetVersion=115." />
-        <Error Text=" Unsupported Sts2TargetVersion '$(Sts2TargetVersion)'. Use 103, 107, 108, 109, 110, 111, 113, 114, or 115." Condition="'$(Sts2TargetVersion)' != '103' and '$(Sts2TargetVersion)' != '107' and '$(Sts2TargetVersion)' != '108' and '$(Sts2TargetVersion)' != '109' and '$(Sts2TargetVersion)' != '110' and '$(Sts2TargetVersion)' != '111' and '$(Sts2TargetVersion)' != '113' and '$(Sts2TargetVersion)' != '114' and '$(Sts2TargetVersion)' != '115'" />
-        <Error Text=" Sts2Path103 is not configured. Pass -p:Sts2Path103=&lt;path&gt; or set STS2_103_PATH when building 103." Condition="'$(Sts2TargetVersion)' == '103' and '$(Sts2Path103)' == ''" />
-        <Error Text=" Sts2Path107 is not configured. Pass -p:Sts2Path107=&lt;path&gt; or set STS2_107_PATH when building 107." Condition="'$(Sts2TargetVersion)' == '107' and '$(Sts2Path107)' == ''" />
-        <Error Text=" Sts2Path108 is not configured. Pass -p:Sts2Path108=&lt;path&gt; or set STS2_108_PATH when building 108." Condition="'$(Sts2TargetVersion)' == '108' and '$(Sts2Path108)' == ''" />
-        <Error Text=" Sts2Path109 is not configured. Pass -p:Sts2Path109=&lt;path&gt; or set STS2_109_PATH when building 109." Condition="'$(Sts2TargetVersion)' == '109' and '$(Sts2Path109)' == ''" />
-        <Error Text=" Sts2Path110 is not configured. Pass -p:Sts2Path110=&lt;path&gt; or set STS2_110_PATH when building 110." Condition="'$(Sts2TargetVersion)' == '110' and '$(Sts2Path110)' == ''" />
-        <Error Text=" Sts2Path111 is not configured. Pass -p:Sts2Path111=&lt;path&gt; or set STS2_111_PATH when building 111." Condition="'$(Sts2TargetVersion)' == '111' and '$(Sts2Path111)' == ''" />
-        <Error Text=" Sts2Path113 is not configured. Pass -p:Sts2Path113=&lt;path&gt; or set STS2_113_PATH when building 113." Condition="'$(Sts2TargetVersion)' == '113' and '$(Sts2Path113)' == ''" />
-        <Error Text=" Sts2Path114 is not configured. Pass -p:Sts2Path114=&lt;path&gt; or set STS2_114_PATH when building 114." Condition="'$(Sts2TargetVersion)' == '114' and '$(Sts2Path114)' == ''" />
+        <Error Condition="'$(Sts2TargetVersion)' != '115'" Text="The cznlib build requires Sts2TargetVersion=115." />
         <Error Text=" Sts2Path115 is not configured. Pass -p:Sts2Path115=&lt;path&gt; or set STS2_115_PATH when building 115." Condition="'$(Sts2TargetVersion)' == '115' and '$(Sts2Path115)' == ''" />
         <Error Text=" Slay the Spire 2 $(Sts2TargetVersion) data not found at path '$(Sts2DataDir)'" Condition="'$(Sts2DataDir)' == '' or !Exists('$(Sts2DataDir)')" />
         <Error Text=" Godot not found at path '$(GodotPath)'" Condition="'$(GodotPath)' == '' or !Exists('$(GodotPath)')" />
@@ -205,9 +162,9 @@
     <Target Name="CopyToModsFolderOnBuild" AfterTargets="PostBuildEvent">
         <Message Text="Copying .dll and manifest to mods folder." Importance="high" />
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
-        <Copy SourceFiles="$(MeiLinManifest)" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
+        <Copy SourceFiles="MeiLinMod.json" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(LegacyModsPath)$(MSBuildProjectName)/" Condition="'$(LegacyModsPath)' != '' and '$(LegacyModsPath)' != '$(ModsPath)'" />
-        <Copy SourceFiles="$(MeiLinManifest)" DestinationFolder="$(LegacyModsPath)$(MSBuildProjectName)/" Condition="'$(LegacyModsPath)' != '' and '$(LegacyModsPath)' != '$(ModsPath)'" />
+        <Copy SourceFiles="MeiLinMod.json" DestinationFolder="$(LegacyModsPath)$(MSBuildProjectName)/" Condition="'$(LegacyModsPath)' != '' and '$(LegacyModsPath)' != '$(ModsPath)'" />
     </Target>
 
     <Target Name="MirrorGodotPackToLegacyModsFolder" AfterTargets="GodotPackOnBuild;GodotPublish" Condition="'$(LegacyModsPath)' != '' and '$(LegacyModsPath)' != '$(ModsPath)' and Exists('$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck')">
@@ -215,22 +172,22 @@
         <Copy SourceFiles="$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck" DestinationFolder="$(LegacyModsPath)$(MSBuildProjectName)/" />
     </Target>
 
-    <Target Name="CreateGodotExportIgnoreMarkers" BeforeTargets="GodotPackOnBuild;GodotPublish">
+    <Target Name="CreateGodotExportIgnoreMarkers" BeforeTargets="GodotPackOnBuild;GodotPublish" Condition="'$(IsInnerGodotExport)' != 'true' and '@(GodotExportIgnoreMarker)' != ''">
         <WriteLinesToFile File="%(GodotExportIgnoreMarker.Identity)" Lines="Generated during MSBuild export to keep development-only tools out of the PCK." Overwrite="true" />
     </Target>
 
-    <Target Name="DeleteGodotExportIgnoreMarkers" AfterTargets="GodotPackOnBuild;GodotPublish">
+    <Target Name="DeleteGodotExportIgnoreMarkers" AfterTargets="GodotPackOnBuild;GodotPublish" Condition="'$(IsInnerGodotExport)' != 'true' and '@(GodotExportIgnoreMarker)' != ''">
         <Delete Files="@(GodotExportIgnoreMarker)" TreatErrorsAsWarnings="true" />
     </Target>
 
     <Target Name="GodotPackOnBuild" AfterTargets="Build" Condition="'$(GodotPath)' != '' and Exists('$(GodotPath)') and '$(IsInnerGodotExport)' != 'true'">
         <Message Text="Exporting Godot .pck to mods folder on Build" Importance="high" />
-        <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck&quot;" EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;ModsPath=$(ModsPath);LegacyModsPath=$(LegacyModsPath);Sts2TargetVersion=$(Sts2TargetVersion);STS2_103_PATH=$(Sts2Path103);STS2_107_PATH=$(Sts2Path107);STS2_108_PATH=$(Sts2Path108);STS2_109_PATH=$(Sts2Path109);STS2_110_PATH=$(Sts2Path110);STS2_111_PATH=$(Sts2Path111);STS2_113_PATH=$(Sts2Path113);STS2_114_PATH=$(Sts2Path114);STS2_115_PATH=$(Sts2Path115)" ContinueOnError="WarnAndContinue" />
+        <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck&quot;" EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;ModsPath=$(ModsPath);LegacyModsPath=$(LegacyModsPath);Sts2TargetVersion=$(Sts2TargetVersion);STS2_115_PATH=$(Sts2Path115)" ContinueOnError="WarnAndContinue" />
     </Target>
 
     <Target Name="GodotPublish" AfterTargets="Publish" Condition="'$(GodotPath)' != '' and Exists('$(GodotPath)') and '$(IsInnerGodotExport)' != 'true'">
         <Message Text="Exporting Godot .pck to mods folder" Importance="high" />
-        <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck&quot;" EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;ModsPath=$(ModsPath);LegacyModsPath=$(LegacyModsPath);Sts2TargetVersion=$(Sts2TargetVersion);STS2_103_PATH=$(Sts2Path103);STS2_107_PATH=$(Sts2Path107);STS2_108_PATH=$(Sts2Path108);STS2_109_PATH=$(Sts2Path109);STS2_110_PATH=$(Sts2Path110);STS2_111_PATH=$(Sts2Path111);STS2_113_PATH=$(Sts2Path113);STS2_114_PATH=$(Sts2Path114);STS2_115_PATH=$(Sts2Path115)" ContinueOnError="WarnAndContinue" />
+        <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck&quot;" EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;ModsPath=$(ModsPath);LegacyModsPath=$(LegacyModsPath);Sts2TargetVersion=$(Sts2TargetVersion);STS2_115_PATH=$(Sts2Path115)" ContinueOnError="WarnAndContinue" />
     </Target>
 
     <Target Name="GodotPublishSkipped" AfterTargets="Publish" Condition="'$(GodotPath)' == '' or !Exists('$(GodotPath)')">

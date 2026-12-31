@@ -31,15 +31,16 @@ public sealed class MigrationDependencyTests : CombatTestSuite
 
         Assert.Equal("MeiLinMod", root.GetProperty("id").GetString());
         Assert.Equal("v0.4.10", root.GetProperty("version").GetString());
-        Assert.Equal("v0.114.0", root.GetProperty("min_game_version").GetString());
+        Assert.Equal("v0.115.0", root.GetProperty("min_game_version").GetString());
         Assert.True(root.GetProperty("affects_gameplay").GetBoolean());
 
         var dependencies = root.GetProperty("dependencies").EnumerateArray().ToArray();
 
-        var ritsuDependency = Assert.Single(dependencies);
-        Assert.Equal(JsonValueKind.Object, ritsuDependency.ValueKind);
-        Assert.Equal("STS2-RitsuLib", ritsuDependency.GetProperty("id").GetString());
-        Assert.Equal("0.6.16", ritsuDependency.GetProperty("min_version").GetString());
+        var ritsuDependency = Assert.Single(dependencies, dep => dep.GetProperty("id").GetString() == "STS2-RitsuLib");
+        var cznDependency = Assert.Single(dependencies, dep => dep.GetProperty("id").GetString() == "cznlib");
+        Assert.Equal("0.6.26", ritsuDependency.GetProperty("min_version").GetString());
+        Assert.Equal("1.1.0", cznDependency.GetProperty("min_version").GetString());
+        Assert.Contains(typeof(MeiLinCharacter).Assembly.GetReferencedAssemblies(), a => a.Name == "cznlib");
         Assert.DoesNotContain(dependencies, dependency =>
             dependency.ValueKind == JsonValueKind.String && dependency.GetString() == "BaseLib" ||
             dependency.ValueKind == JsonValueKind.Object && dependency.TryGetProperty("id", out var id) && id.GetString() == "BaseLib");
@@ -68,16 +69,9 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         Assert.Contains("Sts2Path115", projectText);
         Assert.Contains("STS2_115_PATH=$(Sts2Path115)", projectText);
         Assert.Contains("STS2_115", projectText);
-        Assert.Contains("Sts2Path114", projectText);
-        Assert.Contains("STS2_114_PATH=$(Sts2Path114)", projectText);
-        Assert.Contains("STS2_114", projectText);
-        Assert.Contains("Sts2Path113", projectText);
-        Assert.Contains("STS2_113_PATH=$(Sts2Path113)", projectText);
-        Assert.Contains("STS2_113", projectText);
-        Assert.Contains("Sts2Path111", projectText);
-        Assert.Contains("Sts2Path110", projectText);
-        Assert.Contains("STS2_111", projectText);
-        Assert.Contains("STS2_110", projectText);
+        Assert.DoesNotContain("Sts2Path114", projectText);
+        Assert.DoesNotContain("UseCznLib", projectText);
+        Assert.Contains("../cznlib/cznlib.csproj", projectText);
 
         foreach (var relativePath in new[]
                  {
@@ -87,7 +81,7 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         {
             using var dependencyManifest = JsonDocument.Parse(File.ReadAllText(RepoFile(relativePath)));
             Assert.False(dependencyManifest.RootElement.GetProperty("affects_gameplay").GetBoolean());
-            Assert.Equal("v0.114.0", dependencyManifest.RootElement.GetProperty("min_game_version").GetString());
+            Assert.Equal("v0.115.0", dependencyManifest.RootElement.GetProperty("min_game_version").GetString());
         }
     }
 

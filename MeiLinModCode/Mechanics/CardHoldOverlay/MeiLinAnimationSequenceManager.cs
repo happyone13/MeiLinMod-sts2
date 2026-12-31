@@ -32,36 +32,11 @@ public static class MeiLinAnimationSequenceManager
     private static bool _isFocused;
     private static CardModel? _focusedCard;
     private static DateTime _suppressFocusUntilUtc = DateTime.MinValue;
-    private static DateTime _actionBusyUntilUtc = DateTime.MinValue;
-    private static int _actionDepth;
-
-    public static bool IsActionBusy => _actionDepth > 0 || DateTime.UtcNow < _actionBusyUntilUtc;
-
-    public static IDisposable BeginAction(string reason, float minimumSeconds = 0.1f)
-    {
-        MarkActionBusy(reason, minimumSeconds);
-        _actionDepth++;
-        return new ActionScope();
-    }
-
-    public static void MarkActionBusy(string reason, float seconds)
-    {
-        if (seconds <= 0f)
-            return;
-
-        var until = DateTime.UtcNow.AddSeconds(seconds);
-        if (until > _actionBusyUntilUtc)
-            _actionBusyUntilUtc = until;
-    }
 
     public static void NotifyBattleIdleRequested(CardModel card, MeiLinBattleIdleRequest request)
     {
-        if (!IsValidCard(card) || IsFocusSuppressed() || IsActionBusy)
+        if (!IsValidCard(card) || IsFocusSuppressed() || !MeiLinPresentation.CanStandby(card.Owner?.Creature))
             return;
-#if MEILIN_CZNLIB
-        if (!MeiLinPresentation.CanStandby(card.Owner?.Creature))
-            return;
-#endif
 
         var creatureNode = GetCreatureNode(card);
         if (creatureNode == null || IsPlayingActionAnimation(creatureNode))
@@ -89,12 +64,8 @@ public static class MeiLinAnimationSequenceManager
         _isFocused = false;
         _focusedCard = null;
 
-        if (!playAnimation || IsActionBusy)
+        if (!playAnimation || !MeiLinPresentation.CanStandby(card.Owner?.Creature))
             return;
-#if MEILIN_CZNLIB
-        if (!MeiLinPresentation.CanStandby(card.Owner?.Creature))
-            return;
-#endif
 
         ExitBattleIdle(card);
     }
@@ -114,8 +85,6 @@ public static class MeiLinAnimationSequenceManager
         _isFocused = false;
         _focusedCard = null;
         _suppressFocusUntilUtc = DateTime.MinValue;
-        _actionBusyUntilUtc = DateTime.MinValue;
-        _actionDepth = 0;
     }
 
     public static void PlayAttackEndToIdle(NCreature creatureNode, string? commandName)
@@ -267,20 +236,6 @@ public static class MeiLinAnimationSequenceManager
         catch
         {
             return false;
-        }
-    }
-
-    private sealed class ActionScope : IDisposable
-    {
-        private bool _disposed;
-
-        public void Dispose()
-        {
-            if (_disposed)
-                return;
-
-            _disposed = true;
-            _actionDepth = Math.Max(0, _actionDepth - 1);
         }
     }
 

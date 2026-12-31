@@ -1,4 +1,3 @@
-#if MEILIN_CZNLIB
 using System.Runtime.CompilerServices;
 using cznlib.Presentation;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -49,4 +48,3 @@ internal static class MeiLinPresentation
         Gates.Clear();
     }
 }
-#endif

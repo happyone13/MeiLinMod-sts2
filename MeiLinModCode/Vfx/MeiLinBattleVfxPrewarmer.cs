@@ -112,7 +112,7 @@ public static class MeiLinBattleVfxPrewarmer
 
     private static bool IsCurrent(NCombatRoom room, int generation)
     {
-        return generation == Volatile.Read(ref _generation) &&
+        return cznlib.Warmup.CznWarmup.Enabled && generation == Volatile.Read(ref _generation) &&
                MeiLinModConfig.UseCombatEffects &&
                GodotObject.IsInstanceValid(room) && !room.IsQueuedForDeletion() && room.IsInsideTree() &&
                ReferenceEquals(NCombatRoom.Instance, room) &&

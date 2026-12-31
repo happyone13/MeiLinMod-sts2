@@ -14,9 +14,8 @@ using MeiLinMod.MeiLinModCode.Character;
 using MeiLinMod.MeiLinModCode.Config;
 using MeiLinMod.MeiLinModCode.Mechanics.CardHoldOverlay;
 using STS2RitsuLib;
-#if MEILIN_CZNLIB
 using cznlib.CombatMotion;
-#endif
+using cznlib.Runtime;
 
 namespace MeiLinMod.MeiLinModCode.Vfx;
 
@@ -54,13 +53,8 @@ public static class MeiLinAttackMovementController
         public bool OriginalZAsRelative;
         public bool HasOriginalAlpha;
         public float OriginalAlpha = 1f;
-#if MEILIN_CZNLIB
         public readonly CznCombatMotion Motion = new();
         public Node2D? OriginModel;
-#else
-        public Tween? ActiveTween;
-        public Node2D? ActiveModel;
-#endif
         public int Version;
     }
 
@@ -134,16 +128,13 @@ public static class MeiLinAttackMovementController
 
     public static void OnCombatEnded(CombatEndedEvent _)
     {
-#if MEILIN_CZNLIB
         MeiLinPresentation.Reset();
         // Keep the generation monotonic for delayed callbacks that look up the same creature.
         foreach (var pair in Sessions)
             RestoreAndReset(pair.Value);
-#endif
         MeiLinBattleAnimationService.ResetCombatState();
     }
 
-#if MEILIN_CZNLIB
     internal static void CancelMovement(Creature caster)
     {
         if (Sessions.TryGetValue(caster, out var session))
@@ -167,7 +158,6 @@ public static class MeiLinAttackMovementController
         }
         ResetSession(session);
     }
-#endif
 
     public static void NotifyAttackCardStarting(Creature? caster, Creature? target)
     {
@@ -175,6 +165,7 @@ public static class MeiLinAttackMovementController
             return;
 
         // Cancel any pending return timer immediately so consecutive attacks chain smoothly.
+        CznBenchmarkRuntime.MarkCombatAction();
         session.PendingAttackRequested = true;
         session.Returning = false;
         session.Version++;
@@ -256,9 +247,7 @@ public static class MeiLinAttackMovementController
 
         if (!session.HasOrigin)
         {
-#if MEILIN_CZNLIB
             session.OriginModel = model;
-#endif
             session.HasOrigin = true;
             session.OriginGlobalPosition = model.GlobalPosition;
         }
@@ -403,7 +392,6 @@ public static class MeiLinAttackMovementController
 
             // If another attack card is already queued in ActionQueueSet (or starting), hold position
             // so MeiLin chains directly into the next attack instead of teleporting back and forth.
-#if MEILIN_CZNLIB
             var canReturn = await CznCombatMotion.WaitForReturnAsync(
                 MaxChainDeferSeconds, ChainDeferStepSeconds,
                 () => session.Teleported && session.Version == version && ReferenceEquals(session.CombatState, caster.CombatState),
@@ -415,22 +403,6 @@ public static class MeiLinAttackMovementController
                 });
             if (!canReturn || session.Version != version)
                 return;
-#else
-            var deferredSeconds = 0f;
-            while (deferredSeconds < MaxChainDeferSeconds && ShouldDeferReturnForQueuedAttack(caster, session))
-            {
-                StartPositionLock(caster, version, session.AttackGlobalPosition, ChainDeferStepSeconds + 0.05f);
-                await Cmd.CustomScaledWait(ChainDeferStepSeconds, ChainDeferStepSeconds);
-                deferredSeconds += ChainDeferStepSeconds;
-
-                if (!Sessions.TryGetValue(caster, out session) ||
-                    !session.Teleported ||
-                    session.Version != version)
-                {
-                    return;
-                }
-            }
-#endif
 
             if (!string.IsNullOrWhiteSpace(interruptedCommandName))
                 MeiLinBattleAnimationService.AbortActiveAttack(caster);
@@ -493,76 +465,10 @@ public static class MeiLinAttackMovementController
         if (!GodotObject.IsInstanceValid(casterNode) || !GodotObject.IsInstanceValid(model))
             return false;
 
-#if MEILIN_CZNLIB
         return await session.Motion.DashAsync(model, destination, durationSeconds,
             DashFadeSeconds, TravelAlphaMultiplier,
             () => session.Version == version && GodotObject.IsInstanceValid(casterNode) &&
                   casterNode.IsInsideTree() && !casterNode.IsQueuedForDeletion(), returning);
-#else
-        var tree = casterNode.GetTree();
-        if (tree == null || !GodotObject.IsInstanceValid(tree))
-            return false;
-
-        CancelActiveTween(session);
-
-        var originalAlpha = session.HasOriginalAlpha ? session.OriginalAlpha : model.Modulate.A;
-        var fade = MathF.Min(DashFadeSeconds, durationSeconds * 0.35f);
-        var tween = model.CreateTween();
-        session.ActiveTween = tween;
-        session.ActiveModel = model;
-
-        try
-        {
-            tween.SetParallel(true);
-            tween.TweenProperty(model, "global_position", destination, durationSeconds)
-                .SetTrans(Tween.TransitionType.Quad)
-                .SetEase(returning ? Tween.EaseType.InOut : Tween.EaseType.Out);
-
-            if (fade > 0.005f)
-            {
-                tween.TweenProperty(model, "modulate:a", originalAlpha * TravelAlphaMultiplier, fade)
-                    .SetTrans(Tween.TransitionType.Sine)
-                    .SetEase(Tween.EaseType.Out);
-                tween.TweenProperty(model, "modulate:a", originalAlpha, fade)
-                    .SetDelay(MathF.Max(0f, durationSeconds - fade))
-                    .SetTrans(Tween.TransitionType.Sine)
-                    .SetEase(Tween.EaseType.In);
-            }
-
-            while (ReferenceEquals(session.ActiveTween, tween) &&
-                   session.Version == version &&
-                   GodotObject.IsInstanceValid(model) &&
-                   tween.IsRunning())
-            {
-                await casterNode.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-            }
-
-            if (!ReferenceEquals(session.ActiveTween, tween) ||
-                session.Version != version ||
-                !GodotObject.IsInstanceValid(model))
-            {
-                return false;
-            }
-
-            RestoreAlpha(model, session);
-            session.ActiveTween = null;
-            session.ActiveModel = null;
-            return true;
-        }
-        finally
-        {
-            if (ReferenceEquals(session.ActiveTween, tween))
-            {
-                if (tween.IsValid())
-                    tween.Kill();
-                session.ActiveTween = null;
-                session.ActiveModel = null;
-            }
-
-            if (GodotObject.IsInstanceValid(model))
-                RestoreAlpha(model, session);
-        }
-#endif
     }
 
     private static void TryPlayDashReadyAnimation(NCreature casterNode)
@@ -580,18 +486,7 @@ public static class MeiLinAttackMovementController
 
     private static void CancelActiveTween(MovementSession session)
     {
-#if MEILIN_CZNLIB
         session.Motion.Cancel();
-#else
-        if (session.ActiveTween is { } tween && tween.IsValid())
-            tween.Kill();
-
-        if (session.ActiveModel is { } model && GodotObject.IsInstanceValid(model))
-            RestoreAlpha(model, session);
-
-        session.ActiveTween = null;
-        session.ActiveModel = null;
-#endif
     }
 
     private static void RestoreAlpha(Node2D model, MovementSession session)
@@ -716,20 +611,8 @@ public static class MeiLinAttackMovementController
         CombatSide side)
     {
         var casterFoot = GetCreatureFootAnchor(casterNode);
-#if MEILIN_CZNLIB
         return Snap(CznCombatMotion.ApproachPosition(GetModelRoot(casterNode).GlobalPosition,
             casterFoot, targetFoot, distance, side == CombatSide.Player));
-#else
-        var dir = targetFoot - casterFoot;
-        if (dir.LengthSquared() < 0.001f)
-            dir = side == CombatSide.Player ? Vector2.Right : Vector2.Left;
-        else
-            dir = dir.Normalized();
-
-        var desiredFoot = targetFoot - dir * distance;
-        var footOffset = casterFoot - GetModelRoot(casterNode).GlobalPosition;
-        return Snap(desiredFoot - footOffset);
-#endif
     }
 
     private static Vector2 GetCreatureFootAnchor(NCreature creatureNode)
@@ -849,18 +732,8 @@ public static class MeiLinAttackMovementController
             if (queueSet == null || queueSet.IsEmpty)
                 return false;
 
-            var ready = queueSet.GetReadyAction();
-            if (ready != null)
-            {
-                if (ready is EndPlayerTurnAction)
-                    return false;
-
-                if (ready is PlayCardAction playCard)
-                    return IsAttackPlayCardAction(playCard);
-            }
-
-            // Queue is still non-empty (e.g., current attack card finishing while next queued action transitions).
-            return true;
+            var kind = CznCombatQueue.ClassifyReady(queueSet.GetReadyAction(), caster.Player?.NetId);
+            return CznCombatQueue.ShouldDeferReturn(kind);
         }
         catch
         {
@@ -868,29 +741,10 @@ public static class MeiLinAttackMovementController
         }
     }
 
-    private static bool IsAttackPlayCardAction(PlayCardAction playCard)
-    {
-        try
-        {
-            var cardProp = playCard.GetType().GetProperty("Card",
-                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            if (cardProp?.GetValue(playCard) is MegaCrit.Sts2.Core.Models.CardModel card)
-                return card.Type == CardType.Attack;
-        }
-        catch
-        {
-        }
-
-        // Fallback if card cannot be resolved yet: allow brief deferral until CardPlayingEvent fires.
-        return true;
-    }
-
     private static void ResetSession(MovementSession session)
     {
         CancelActiveTween(session);
-#if MEILIN_CZNLIB
         session.OriginModel = null;
-#endif
         session.HasOrigin = false;
         session.Teleported = false;
         session.Returning = false;

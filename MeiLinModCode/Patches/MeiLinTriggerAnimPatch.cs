@@ -58,23 +58,17 @@ public sealed class MeiLinTriggerAnimPatch : IPatchMethod
         MeiLinBattleAnimationService.AttackSegment segment,
         float waitTime)
     {
-#if MEILIN_CZNLIB
         using var actionScope = MeiLinPresentation.BeginAction(caster);
         if (actionScope == null)
             return;
-#else
-        using var actionScope = MeiLinAnimationSequenceManager.BeginAction($"attack:{segment.Command}");
-#endif
         var completed = false;
         try
         {
             await MeiLinAttackMovementController.MoveToTargetIfNeededAsync(caster, segment.Target);
-#if MEILIN_CZNLIB
             if (!actionScope.IsCurrent || caster.IsDead)
                 return;
             actionScope.ProtectFor(TimeSpan.FromSeconds(
                 MeiLinCommandVfxCoordinator.GetSegmentProtectionSeconds(segment.Command)));
-#endif
 
             if (segment.IsFirstSegment)
                 MeiLinAudioService.TryPlayAttackVoice(caster.Player);
@@ -94,9 +88,7 @@ public sealed class MeiLinTriggerAnimPatch : IPatchMethod
         }
         finally
         {
-#if MEILIN_CZNLIB
             if (actionScope.IsCurrent && caster.IsAlive)
-#endif
                 FinishMovement();
         }
 

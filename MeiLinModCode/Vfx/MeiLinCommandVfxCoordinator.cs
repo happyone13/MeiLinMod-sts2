@@ -161,13 +161,8 @@ public static class MeiLinCommandVfxCoordinator
             return;
         }
 
-#if MEILIN_CZNLIB
         using var actionScope = MeiLinPresentation.BeginAction(caster);
         MeiLinTimelineLease timeline = MeiLinTimelineGeneration.Begin(caster) with { Presentation = actionScope };
-#else
-        using var actionScope = MeiLinAnimationSequenceManager.BeginAction($"commandSet:{commandSetName}");
-        MeiLinTimelineLease timeline = MeiLinTimelineGeneration.Begin(caster);
-#endif
         var config = LoadConfig();
         if (config == null || !config.CommandSets.TryGetValue(commandSetName, out var commandSet))
         {
@@ -256,13 +251,8 @@ public static class MeiLinCommandVfxCoordinator
             return;
         }
 
-#if MEILIN_CZNLIB
         using var actionScope = MeiLinPresentation.BeginAction(caster);
         MeiLinTimelineLease timeline = MeiLinTimelineGeneration.Begin(caster) with { Presentation = actionScope };
-#else
-        using var actionScope = MeiLinAnimationSequenceManager.BeginAction("commandSequence");
-        MeiLinTimelineLease timeline = MeiLinTimelineGeneration.Begin(caster);
-#endif
         var hitFired = false;
 
         async Task HitOnce()
@@ -322,14 +312,12 @@ public static class MeiLinCommandVfxCoordinator
         return EstimateCommandDurationSeconds(command);
     }
 
-#if MEILIN_CZNLIB
     internal static float GetSegmentProtectionSeconds(string commandName)
     {
         if (!TryGetCommand(commandName, out var command)) return 0;
         var pace = SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast ? 0.65f : 1f;
         return SegmentProtectionSeconds(command, pace);
     }
-#endif
 
     private static float SegmentProtectionSeconds(MeiLinCommandVfxCommand command, float pace) =>
         IsAttackCommand(command)
@@ -358,9 +346,6 @@ public static class MeiLinCommandVfxCoordinator
             return;
 
         var pace = SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast ? 0.65f : 1f;
-#if !MEILIN_CZNLIB
-        MeiLinAnimationSequenceManager.MarkActionBusy($"segment:{commandName}", SegmentProtectionSeconds(command, pace));
-#endif
 
         var room = NCombatRoom.Instance;
         if (room == null)
@@ -410,10 +395,8 @@ public static class MeiLinCommandVfxCoordinator
         MeiLinCommandVfxPlaybackOptions? options = null)
     {
         MeiLinTimelineLease timeline = MeiLinTimelineGeneration.Begin(caster);
-#if MEILIN_CZNLIB
         using var actionScope = MeiLinPresentation.BeginAction(caster);
         timeline = timeline with { Presentation = actionScope };
-#endif
         await PlayCommandTimelineCoreAsync(commandName, caster, target, onHit, options, timeline);
     }
 
@@ -478,9 +461,7 @@ public static class MeiLinCommandVfxCoordinator
             return;
 
         if (casterNode != null && GodotObject.IsInstanceValid(casterNode) &&
-#if MEILIN_CZNLIB
             timeline.Presentation?.IsCurrent == true && caster?.IsAlive == true &&
-#endif
             !string.IsNullOrWhiteSpace(animation?.AnimationName))
         {
             try
@@ -499,13 +480,7 @@ public static class MeiLinCommandVfxCoordinator
         if (isReadyStep)
             scaledDuration = MathF.Min(scaledDuration, isFast ? 0.20f : 0.26f);
 
-#if MEILIN_CZNLIB
         timeline.Presentation?.ProtectFor(TimeSpan.FromSeconds(MathF.Max(0.12f, scaledDuration + 0.10f)));
-#else
-        MeiLinAnimationSequenceManager.MarkActionBusy(
-            $"timeline:{commandName}",
-            MathF.Max(0.12f, scaledDuration + 0.10f));
-#endif
 
         PlayCommandEffects(commandName, caster, target, options, speedScale);
 
@@ -718,10 +693,8 @@ public static class MeiLinCommandVfxCoordinator
     {
         if (caster == null)
             return;
-#if MEILIN_CZNLIB
         if (!MeiLinPresentation.CanFinishAttack(caster))
             return;
-#endif
 
         try
         {
@@ -741,10 +714,8 @@ public static class MeiLinCommandVfxCoordinator
     private static void ReturnCharacterToIdle(MeiLinTimelineLease timeline)
     {
         var caster = timeline.Caster;
-#if MEILIN_CZNLIB
         if (!timeline.IsCurrent || timeline.Presentation?.IsCurrent != true || caster?.IsAlive != true)
             return;
-#endif
         if (caster == null)
             return;
 

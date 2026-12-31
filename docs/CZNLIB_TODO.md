@@ -1,39 +1,46 @@
-# 梅玲接入 cznlib
+# 角色 Mod 接入 cznlib
 
-两个仓库均使用 `feat/cznlib-combat-motion`。梅玲基于 `public_beta` 的 `ef901af5` 及分支上的 0.115 提交 `bb9b3d7a`，cznlib 从 `master` 的 `63545af` 开始。Dahlia `08d9278` 作为兼容性参考。
+三个仓库使用 `feat/cznlib-combat-motion`。梅玲基于 `public_beta` 的 `ef901af5` 及 0.115 提交 `bb9b3d7a`，友纪从 `feat/lin-skin` 的 `bc6a634` 接入，cznlib 从 `master` 的 `63545af` 开始。Dahlia `08d9278` 仅作兼容性参考。
 
-## 第一批交付
+## 已完成
 
-- [x] 拉取两个上游基线，建立同名分支，确认 cznlib 能独立构建。
-- [x] 增加 0.115 专用构建开关和前置清单。普通构建仍能独立编译，无 cznlib 引用。
-- [x] 抽出脚底落点、淡出冲刺、有限连击等待。每个角色独占会话，旧任务不得覆盖新动作的透明度或触发归位。
-- [x] 接通梅玲实际攻击路径，保留 170 距离、原倍速、瞬间模式、脚底特效、换目标和瞬间归位。伤害结算仍归角色。
-- [x] 验证两个构建的程序集依赖及输出清单，覆盖超时、取消、连续动作和镜像落点。
-- [ ] 实机对照同目标连打、换目标、多段中断、非攻击牌、结束回合、死亡和切房。检查位置、透明度、层级、命中次数，普通、快速、瞬间各一轮。
+- [x] 梅玲和友纪只构建 STS2 0.115，强制依赖 cznlib 1.1.0 与 RitsuLib 0.6.26。角色项目直接引用同级前置源码。前置的 DLL、Spine DLL 与 PCK 独立部署。
+- [x] 梅玲保留 170 距离、原倍速与瞬间模式，接入冲刺、同玩家攻击续接、动作抢占与死亡清理。角色保留伤害结算与时间轴。
+- [x] 友纪接入瞬移锚点、命中等待及超时隔离。当前 `chaos_yuki.skel` 事件数为 0，U3 准备结束时补放起跳特效。凛用局部坐标归位。千鹤按施法者判断攻击、技能与能力续接，有等待上限。
+- [x] 友纪、凛、千鹤和外部皮肤统一按档案恢复。资源缺失时保留偏好，激活异常时回滚。保留外部注册回调和 Dahlia 调用的特效池旧签名。支持 NCard 单实例预览。
+- [x] 两角色共享有界场景缓存，卡面池和公共特效池检查租用代次。预热、合批、指标采集独立控制。保留角色专用 Spine 播放和清理逻辑。
+- [x] 两角色 TestTheSpire 构建脚本、测试清单与测试工程切到 0.115。测试工程禁止重复构建间接项目引用。导出过程保留已有 `.gdignore`。
 
-## 第二批交付
+## 实机验收
 
-- [x] cznlib 增加 `CznPresentationLock` 和 `CznActionLease`。按角色持有，支持优先级抢占、同级显式替换、最短保护期、超时和重置。
-- [x] 梅玲接入悬停、普攻、技能时间轴、UG/UX 和死亡清理。命中回调继续使用角色原有时间轴判断，动作被抢占后旧回调不能写回待机。
-- [x] cznlib 的 107 个测试通过。Godot 4.5.1 无头探针覆盖大招抢占冲刺、过期释放及透明度恢复。梅玲两种构建均通过。
-- [ ] 游戏中复查选牌退出、普攻衔接技能、UG/UX 命中时追击、冲刺中死亡和复活，确认每次伤害只结算一次。
+- [ ] 普通、快速、瞬间各跑同目标连打、换目标、攻击接技能、多段中断、回合结束、死亡复活与切房。记录落点、透明度、层级、命中次数和最终归位。联机追加两位玩家交错出牌。
+- [ ] 梅玲复查悬停取消、UG/UX 抢占冲刺与命中追击。友纪复查 U2 两段、U3 起跳仅一次、超时后接下一张牌。凛复查父节点移动时归位。千鹤复查攻击接技能或能力，并检查最终只收尾一次。
+- [ ] 分别在档案 A/B 选凛和千鹤，切档、重启、撤下再恢复外部皮肤。核对缺资源时可用、恢复后回到原选择，检查模型、音效、选角背景、商店和营火。混装 Dahlia 与外部换肤管理器复查卡面预览、切换和旧 DLL 调用。
+- [ ] 同包、同战斗、同画质分别跑预热与合批的四种组合。每组冷启动至少三次，UG、UX 分开作为首次演出。保留采样帧数、首发最大帧耗时、连击 P99、同一时点的绘制调用与显存。无对照结果前保留默认开关。
 
-## 复查
+## DevEco 可独立领取的任务
 
-从梅玲仓库执行。`UseCznLib` 是构建开关，默认关闭。开启后需要同级 cznlib 源码、对应分支的 1.1.0 前置及 RitsuLib 0.6.26。部署时使用构建输出中的清单，不能用根目录的旧版清单覆盖。前置的 DLL、Spine DLL 和 PCK 需独立部署。
+每项单独提交，限工具、测试和记录。输入从命令行提供，输出放在 `tmp/`。不覆盖游戏目录，不改战斗结算或资源。
+
+1. [ ] 在 `YukiMod/tools` 增加可重复运行的 Godot 无头包检查。读取 `LinSkin.cs`、`ChizuruSkin.cs` 对应的必需资源清单，挂载给定 PCK，使用 `ResourceLoader.Exists` 核对当前 13 个去重路径。缺一项要打印完整路径并以非零码退出。补齐一例故意缺失的测试。
+2. [ ] 在 `cznlib/tests/cznlib.Tests` 增加五语诊断词条一致性测试。核对 `eng/jpn/kor/zhs/zht` 的 `warmup`、`spine_batch`、`benchmark` 标题与描述，检查空值与重复键。输出缺失语言和键名。
+3. [ ] 在 `YukiMod/tools` 做只读 Spine 事件清单工具。输入骨骼文件，输出版本、动画名、时长、事件名和时间。当前 `chaos_yuki.skel` 应报告 4.2.29、零事件。核对 `jump` 等配置引用并列出未匹配项，禁止自动改骨骼。
+4. [ ] 在 `MeiLinMod-sts2/tools/cznlib` 增加 `cznlib.benchmark` 日志转 CSV 工具。附两份小样本和预期 CSV。按会话、角色、UG/UX、开关组合保留原始值，标记零帧或缺字段的无效样本，禁止把缺测记成收益。
+
+## 本地复查
+
+在梅玲仓库运行。两份角色测试工程先分别执行各自的 `tools/build_testthespire_115.ps1`。以下命令只构建和运行独立探针。直接导出 PCK 时前置使用 `Windows Desktop`，两个角色使用 `BasicExport`。
 
 ```powershell
-dotnet build MeiLinMod.csproj -p:UseCznLib=true -p:IsInnerGodotExport=true -p:RitsuLibAutoCopy=false "-p:ModsPath=$PWD/tmp/motion/shared/" "-p:LegacyModsPath=$PWD/tmp/motion/shared/"
-dotnet build MeiLinMod.csproj -p:UseCznLib=false -p:IsInnerGodotExport=true -p:RitsuLibAutoCopy=false "-p:ModsPath=$PWD/tmp/motion/legacy/" "-p:LegacyModsPath=$PWD/tmp/motion/legacy/"
+dotnet build MeiLinMod.csproj -p:IsInnerGodotExport=true -p:RitsuLibAutoCopy=false "-p:ModsPath=$PWD/tmp/motion/shared/" "-p:LegacyModsPath=$PWD/tmp/motion/shared/"
+dotnet build ../YukiMod/YukiMod.csproj -p:IsInnerGodotExport=true -p:RitsuLibAutoCopy=false "-p:Sts2Path115=D:\steam\steamapps\common\Slay the Spire 2" "-p:ModsPath=$PWD/tmp/motion/shared/" "-p:LegacyModsPath=$PWD/tmp/motion/shared/"
 dotnet test ../cznlib/tests/cznlib.Tests/cznlib.Tests.csproj -p:RunPckExport=false -p:CopyModOnBuild=false -p:RitsuLibAutoCopy=false
 dotnet build ../cznlib/cznlib.csproj -p:VerifyCombatMotion=true -p:RunPckExport=false -p:CopyModOnBuild=false -p:RitsuLibAutoCopy=false
 godot --headless --path ../cznlib --fixed-fps 60 --quit-after 240 res://tools/godot/VerifyCombatMotion.tscn
 ```
 
-Godot 使用 4.5.1 Mono，确认输出包含 `CombatMotion PASS`。这里验证的是独立节点，仍需游戏内复查。
+探针使用 Godot 4.5.1 Mono，输出应含 `CombatMotion PASS`。验证后重新构建不含探针的 cznlib 用于打包。诊断环境变量为 `CZNLIB_WARMUP`、`CZNLIB_SPINE_BATCH`、`CZNLIB_BENCHMARK`，默认依次为开、开、关。
 
-## 后续顺序
+## 2027-01-01 验证记录
 
-1. 区分队列中的本地攻击、其他玩家和未知动作，验证联机交错出牌。雪接入瞬移、群体落点、Spine 命中事件与超时回退，琳验证局部坐标归位。
-2. 补独立角色皮肤读档、切档、缺资源回退和 NCard 实例预览查询。验证雪的外部皮肤与 Dahlia 的旧注册接口。
-3. 对象池增加租用代次。预热和 Spine 合批分别开关，对比首发 UG/UX 最大帧耗时、连击 P99、绘制调用和显存后再决定默认值。
+cznlib 单测 125 项通过，Godot 无头探针通过。三个正式项目和两个角色测试工程编译成功。三个 PCK 已分别导出并在同一 Godot 进程中挂载，凛与千鹤的 13 个必需路径均可解析。尚未启动游戏或执行游戏内 TestTheSpire 套件，实机验收项保持未勾选。
