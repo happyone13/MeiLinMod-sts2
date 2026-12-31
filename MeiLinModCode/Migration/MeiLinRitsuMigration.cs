@@ -3,6 +3,7 @@ using MeiLinMod.MeiLinModCode.Mechanics.Settings;
 using MeiLinMod.MeiLinModCode.Encounters;
 using MeiLinMod.MeiLinModCode.Patches;
 using MeiLinMod.MeiLinModCode.Services;
+using MeiLinMod.MeiLinModCode.Vfx;
 using STS2RitsuLib;
 using STS2RitsuLib.Interop;
 using STS2RitsuLib.Patching.Core;
@@ -22,6 +23,9 @@ internal static class MeiLinRitsuMigration
         MeiLinRitsuContentRegistration.Register(assembly);
         RegisterSettingsPage();
         RegisterOptionalPatchers();
+        RitsuLibFramework.SubscribeLifecycle<CardPlayingEvent>(MeiLinAttackMovementController.OnCardPlaying);
+        RitsuLibFramework.SubscribeLifecycle<AttackStartingEvent>(MeiLinAttackMovementController.OnAttackStarting);
+        RitsuLibFramework.SubscribeLifecycle<CombatEndedEvent>(MeiLinAttackMovementController.OnCombatEnded);
         MainFile.Logger.Info("[MeiLinRitsuMigration] RitsuLib integration initialized.");
     }
 

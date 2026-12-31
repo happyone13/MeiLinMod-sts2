@@ -33,18 +33,34 @@ public partial class MainFile : Node
     {
         if (_characterEffectsPreloaded)
             return;
-        CardSpinePortraitPatch.PreloadDynamicPortraitScenes();
+        _characterEffectsPreloaded = true;
+
+        if (MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseChaosCardDynamicPortraits)
+        {
+            MeiLinBudgetedScenePrewarmer.EnqueueRange(
+                CardSpinePortraitPatch.GetDynamicPortraitScenePaths(),
+                CardSpinePortraitPatch.SeedScene);
+        }
+
         if (!MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseCombatEffects)
             return;
-        MeiLinUgPresentation.Preload();
-        MeiLinUxPresentation.Preload();
-        MeiLinVfxPrewarmReport prewarm =
-            MeiLinCommandVfxCoordinator.PreloadConfiguredScenes() +
-            MeiLinAttackMovementController.PreloadMovementEffects() +
-            MeiLinStanceVfxController.PreloadStanceEffects();
-        Logger.Info(
-            $"[MeiLinVfx] Character prewarm summary. loaded={prewarm.Loaded}/{prewarm.Requested}, " +
-            $"failed={prewarm.Failed}");
-        _characterEffectsPreloaded = true;
+
+        if (MeiLinSharedSettings.UltimateCinematicsEnabled)
+        {
+            MeiLinBudgetedScenePrewarmer.Enqueue(MeiLinUgPresentation.ScenePath, MeiLinUgPresentation.SeedScene);
+            MeiLinBudgetedScenePrewarmer.Enqueue(MeiLinUxPresentation.ScenePath, MeiLinUxPresentation.SeedScene);
+        }
+
+        MeiLinBudgetedScenePrewarmer.EnqueueRange(
+            MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths(),
+            MeiLinVfxHelper.SeedScene);
+        MeiLinBudgetedScenePrewarmer.EnqueueRange(
+            MeiLinAttackMovementController.GetPreloadScenePaths(),
+            MeiLinVfxHelper.SeedScene);
+        MeiLinBudgetedScenePrewarmer.EnqueueRange(
+            MeiLinStanceVfxController.GetPreloadScenePaths(),
+            MeiLinVfxHelper.SeedScene);
+
+        Logger.Info("[MeiLinVfx] Scheduled budgeted background VFX & dynamic portrait prewarm.");
     }
 }

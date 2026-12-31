@@ -6,6 +6,7 @@ using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MeiLinMod.MeiLinModCode.Character;
 using MeiLinMod.MeiLinModCode.Mechanics.Settings;
 using MeiLinMod.MeiLinModCode.Services;
 using MeiLinCharacterModel = MeiLinMod.MeiLinModCode.Character.MeiLinMod;
@@ -18,9 +19,21 @@ public static class MeiLinUgPresentation
     public const string ScenePath = "res://MeiLinMod/scenes/vfx/ug/presentation.tscn";
     private static PackedScene? _scene;
 
+    public static void SeedScene(PackedScene? scene)
+    {
+        if (scene != null)
+            _scene = scene;
+    }
+
     public static void Preload()
     {
         if (!MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseCombatEffects || !MeiLinSharedSettings.UltimateCinematicsEnabled) return;
+        if (_scene != null) return;
+        if (MeiLinBudgetedScenePrewarmer.TryTakeLoadedImmediate(ScenePath, out var preloaded) && preloaded != null)
+        {
+            _scene = preloaded;
+            return;
+        }
         _scene = ResourceLoader.Load<PackedScene>(ScenePath);
     }
 
@@ -42,6 +55,9 @@ public static class MeiLinUgPresentation
             await onHit(false);
             return;
         }
+
+        MeiLinBattleAnimationService.ClearPendingContext(caster);
+        MeiLinAttackMovementController.ReturnImmediatelyForNonAttack(caster);
 
         Node? stage = null;
         bool prepared = false;

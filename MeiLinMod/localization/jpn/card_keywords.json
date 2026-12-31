@@ -1,0 +1,18 @@
+{
+  "AWAKENING.title": "覚醒",
+  "AWAKENING.description": "このカードをプレイする時点でエナジーが3以上ある場合、覚醒効果が発動する。",
+  "EMBER.title": "残り火",
+  "EMBER.description": "1スタックごとに受けるアタックダメージ+1。5スタックごとに最大HPの5%を追加で失う。ターン終了時にスタック数が半減する。",
+  "QI.title": "気",
+  "QI.description": "構えに応じてステータスを強化する：攻の構えでは筋力、御の構えでは敏捷を得る。",
+  "QI_GAUGE.title": "気ゲージ",
+  "QI_GAUGE.description": "気ゲージが3溜まるごとに気を1得る。気1スタックごとに、次の気を得るために必要な気ゲージ+1。",
+  "QI_CONSUME.title": "気消費",
+  "QI_CONSUME.description": "この効果は気を消費する。気が足りない場合、プレイ不可または気消費効果が発動しない。",
+  "XIANGZU_LEGACY.title": "香族の伝承",
+  "XIANGZU_LEGACY.description": "攻撃を命中させる、または攻撃を受けるたびに気ゲージ+1。気ゲージが3溜まるごとに気を1得る。気1スタックごとに、次の気を得るために必要な気ゲージ+1。",
+  "ATTACK_STANCE.title": "攻の構え",
+  "ATTACK_STANCE.description": "[gold]気[/gold]1ごとに筋力+1。",
+  "GUARD_STANCE.title": "御の構え",
+  "GUARD_STANCE.description": "[gold]気[/gold]1ごとに敏捷+1。"
+}

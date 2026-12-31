@@ -1,4 +1,6 @@
 using Godot;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
 
 namespace MeiLinMod.MeiLinModCode.Vfx;
 
@@ -8,14 +10,13 @@ public static class MeiLinTimelineHitstop
 
     private static readonly (float Duration, float TimeScale)[] Phases =
     [
-        (0.055f, 0.05f),
-        (0.045f, 0.35f),
-        (0.060f, 0.7f)
+        (0.022f, 0.30f),
+        (0.022f, 0.70f)
     ];
 
     public static async Task PlayAsync(SceneTree tree)
     {
-        if (_isPlaying)
+        if (_isPlaying || SaveManager.Instance.PrefsSave.FastMode != FastModeType.Normal)
             return;
 
         _isPlaying = true;

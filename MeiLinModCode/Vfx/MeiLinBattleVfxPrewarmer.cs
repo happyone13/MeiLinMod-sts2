@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Godot;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MeiLinMod.MeiLinModCode.Config;
@@ -8,6 +9,8 @@ namespace MeiLinMod.MeiLinModCode.Vfx;
 public static class MeiLinBattleVfxPrewarmer
 {
     private const float WarmAlpha = 0.001f;
+    private const double SlowFrameThresholdMs = 33.3;
+    private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
     private static int _generation;
 
     public static void Start(NCombatRoom room)
@@ -41,6 +44,21 @@ public static class MeiLinBattleVfxPrewarmer
 
             foreach (string scenePath in scenePaths)
             {
+                if (!IsCurrent(room, generation))
+                    return;
+
+                int waitFrames = 0;
+                while (!MeiLinVfxHelper.IsSceneCached(scenePath) &&
+                       !MeiLinBudgetedScenePrewarmer.IsCompletedOrFailed(scenePath) &&
+                       waitFrames < 20)
+                {
+                    await NextFrame(room);
+                    if (!IsCurrent(room, generation))
+                        return;
+                    waitFrames++;
+                }
+
+                await WaitForIdleFrame(room, generation);
                 if (!IsCurrent(room, generation))
                     return;
 
@@ -99,6 +117,19 @@ public static class MeiLinBattleVfxPrewarmer
                GodotObject.IsInstanceValid(room) && !room.IsQueuedForDeletion() && room.IsInsideTree() &&
                ReferenceEquals(NCombatRoom.Instance, room) &&
                GodotObject.IsInstanceValid(room.CombatVfxContainer) && !room.CombatVfxContainer.IsQueuedForDeletion();
+    }
+
+    private static async Task WaitForIdleFrame(NCombatRoom room, int generation)
+    {
+        for (int tries = 0; tries < 4; tries++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            await NextFrame(room);
+            if (!IsCurrent(room, generation))
+                return;
+            if ((Stopwatch.GetTimestamp() - start) * TicksToMs <= SlowFrameThresholdMs)
+                return;
+        }
     }
 
     private static async Task NextFrame(Node node)

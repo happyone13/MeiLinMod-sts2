@@ -29,7 +29,7 @@ public class QuanXinQuanLingPower : MeiLinModPower
         return true;
     }
 
-#if STS2_109 || STS2_110 || STS2_111 || STS2_113 || STS2_114
+#if STS2_109 || STS2_110 || STS2_111 || STS2_113 || STS2_114 || STS2_115
     public override CardLocation ModifyCardPlayResultLocation(
         CardModel card,
         bool isAutoPlay,

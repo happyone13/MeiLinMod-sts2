@@ -81,7 +81,7 @@ public sealed class MeiLinBattleReadyAfterDeathPatch : IPatchMethod
 
     public static ModPatchTarget[] GetTargets() =>
     [
-#if STS2_113 || STS2_114
+#if STS2_113 || STS2_114 || STS2_115
         PatchTarget.Method(typeof(Hook), nameof(Hook.AfterDeath), typeof(IRunState), typeof(ICombatState), typeof(Creature), typeof(CardModel), typeof(bool), typeof(float))
 #else
         PatchTarget.Method(typeof(Hook), nameof(Hook.AfterDeath), typeof(IRunState), typeof(ICombatState), typeof(Creature), typeof(bool), typeof(float))

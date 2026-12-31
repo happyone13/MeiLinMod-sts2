@@ -2,11 +2,18 @@ using System.Runtime.CompilerServices;
 using Godot;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
 using MeiLinMod.MeiLinModCode.Character;
 using MeiLinMod.MeiLinModCode.Config;
+using MeiLinMod.MeiLinModCode.Mechanics.CardHoldOverlay;
+using STS2RitsuLib;
 
 namespace MeiLinMod.MeiLinModCode.Vfx;
 
@@ -14,8 +21,15 @@ public static class MeiLinAttackMovementController
 {
     private const float AttackDistance = 170f;
     private const float MinimumMoveDistance = 8f;
-    private const float ReturnPadSeconds = 0.05f;
-    private const float AbandonedSegmentReturnPadSeconds = 0.25f;
+    private const float DashDurationSeconds = 0.15f;
+    private const float DashFadeSeconds = 0.045f;
+    private const float TravelAlphaMultiplier = 0.28f;
+    private const float ReturnPadSeconds = 0.06f;
+    private const float AbandonedSegmentReturnPadSeconds = 0.18f;
+    private const float MinimumFinalReturnHoldSeconds = 0.38f;
+    private const float ChainDeferStepSeconds = 0.06f;
+    private const float MaxChainDeferSeconds = 1.40f;
+    private const float PositionLockSeconds = 0.75f;
     private const float MovementEffectScale = 1.3f;
     private const string FootEffectMarkerName = "MeiLinFootEff";
     private const string MovementEffectFrontScenePath = "res://MeiLinMod/scenes/vfx/generated/ug_attack/meirin_1027_ug_attack_end_f.tscn";
@@ -23,17 +37,149 @@ public static class MeiLinAttackMovementController
 
     private sealed class MovementSession
     {
+        public ICombatState? CombatState;
         public bool HasOrigin;
         public bool Teleported;
+        public bool Returning;
+        public bool PendingAttackRequested;
+        public bool NextChainUsesSecondClip;
+        public Creature? CurrentTarget;
         public Vector2 OriginGlobalPosition;
         public Vector2 AttackGlobalPosition;
         public bool HasOriginalLayer;
         public int OriginalZIndex;
         public bool OriginalZAsRelative;
+        public bool HasOriginalAlpha;
+        public float OriginalAlpha = 1f;
+        public Tween? ActiveTween;
+        public Node2D? ActiveModel;
         public int Version;
     }
 
     private static readonly ConditionalWeakTable<Creature, MovementSession> Sessions = new();
+
+    private static float GetPaceMultiplier() =>
+        SaveManager.Instance.PrefsSave.FastMode switch
+        {
+            FastModeType.Instant => 0f,
+            FastModeType.Fast => 0.65f,
+            _ => 1f
+        };
+
+    public static bool IsPositionedForChain(Creature? caster)
+    {
+        return caster != null &&
+               Sessions.TryGetValue(caster, out var session) &&
+               session.Teleported &&
+               !session.Returning;
+    }
+
+    public static bool ConsumeNextChainClipUsesSecond(Creature? caster)
+    {
+        if (caster == null)
+            return false;
+
+        var session = Sessions.GetOrCreateValue(caster);
+        if (!session.Teleported || session.Returning)
+        {
+            session.NextChainUsesSecondClip = true;
+            return false;
+        }
+
+        var useSecond = session.NextChainUsesSecondClip;
+        session.NextChainUsesSecondClip = !useSecond;
+        return useSecond;
+    }
+
+    public static void OnCardPlaying(CardPlayingEvent evt)
+    {
+        var card = evt.CardPlay?.Card;
+        var player = card?.Owner;
+        var caster = player?.Creature;
+        if (caster == null || !MeiLinTarget.IsTarget(player))
+            return;
+
+        if (card!.Type == CardType.Attack &&
+            SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant)
+        {
+            MeiLinBattleAnimationService.PrepareNextAttackContext(caster, evt.CardPlay!.Target);
+            NotifyAttackCardStarting(caster, evt.CardPlay.Target);
+        }
+        else
+        {
+            MeiLinBattleAnimationService.ClearPendingContext(caster);
+            ReturnImmediatelyForNonAttack(caster);
+        }
+    }
+
+    public static void OnAttackStarting(AttackStartingEvent evt)
+    {
+        var attacker = evt.Attack?.Attacker;
+        if (attacker == null || !attacker.IsPlayer || !MeiLinTarget.IsTarget(attacker.Player))
+            return;
+
+        if (SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
+            return;
+
+        NotifyAttackCardStarting(attacker, null);
+    }
+
+    public static void OnCombatEnded(CombatEndedEvent _)
+    {
+        MeiLinBattleAnimationService.ResetCombatState();
+    }
+
+    public static void NotifyAttackCardStarting(Creature? caster, Creature? target)
+    {
+        if (caster == null || !Sessions.TryGetValue(caster, out var session) || !session.Teleported)
+            return;
+
+        // Cancel any pending return timer immediately so consecutive attacks chain smoothly.
+        session.PendingAttackRequested = true;
+        session.Returning = false;
+        session.Version++;
+        var pace = MathF.Max(0.2f, GetPaceMultiplier());
+        StartPositionLock(caster, session.Version, session.AttackGlobalPosition, PositionLockSeconds * pace);
+    }
+
+    public static void ReturnImmediatelyForNonAttack(Creature? caster)
+    {
+        if (caster == null || !Sessions.TryGetValue(caster, out var session) || !session.Teleported)
+            return;
+
+        MeiLinBattleAnimationService.AbortActiveAttack(caster);
+        session.PendingAttackRequested = false;
+        session.Returning = true;
+        session.Version++;
+
+        var room = NCombatRoom.Instance;
+        NCreature? casterNode = null;
+        try
+        {
+            casterNode = room?.GetCreatureNode(caster);
+        }
+        catch
+        {
+            casterNode = null;
+        }
+
+        if (casterNode == null || !GodotObject.IsInstanceValid(casterNode))
+        {
+            ResetSession(session);
+            return;
+        }
+
+        var model = GetModelRoot(casterNode);
+        var origin = session.HasOrigin ? session.OriginGlobalPosition : model.GlobalPosition;
+        PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "leave_target");
+        CancelActiveTween(session);
+        RestoreAlpha(model, session);
+        RestoreLayer(casterNode, session);
+        ResetSession(session);
+
+        model.GlobalPosition = origin;
+        PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_origin");
+    }
 
     public static IEnumerable<string> GetPreloadScenePaths()
     {
@@ -48,47 +194,105 @@ public static class MeiLinAttackMovementController
 
     public static async Task MoveToTargetIfNeededAsync(Creature caster, Creature? target)
     {
-        if (!MeiLinModConfig.UseCombatEffects)
-            return;
-
-        var session = Sessions.GetOrCreateValue(caster);
-        if (session.Teleported)
+        if (!MeiLinModConfig.UseCombatEffects ||
+            SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
         {
-            session.Version++;
-            StartPositionLock(caster, session.Version, session.AttackGlobalPosition, 0.8f);
             return;
         }
 
         if (target == null || !TryGetRoomAndNodes(caster, target, out _, out var casterNode, out var targetNode))
             return;
 
+        var session = Sessions.GetOrCreateValue(caster);
+        if (!ReferenceEquals(session.CombatState, caster.CombatState))
+        {
+            CancelActiveTween(session);
+            ResetSession(session);
+            session.CombatState = caster.CombatState;
+        }
+
+        var model = GetModelRoot(casterNode);
+        var pace = GetPaceMultiplier();
+
         if (!session.HasOrigin)
         {
             session.HasOrigin = true;
-            session.OriginGlobalPosition = GetModelRoot(casterNode).GlobalPosition;
+            session.OriginGlobalPosition = model.GlobalPosition;
+        }
+
+        if (!session.HasOriginalAlpha)
+        {
+            session.HasOriginalAlpha = true;
+            session.OriginalAlpha = model.Modulate.A;
         }
 
         var targetFoot = GetCreatureFootAnchor(targetNode);
         if (targetFoot == Vector2.Zero)
             return;
 
+        // Already in close-combat position beside the SAME target: stay seamlessly without re-dashing!
+        if (session.Teleported && !session.Returning &&
+            ReferenceEquals(session.CurrentTarget, target) &&
+            target.IsAlive)
+        {
+            CancelActiveTween(session);
+            session.PendingAttackRequested = false;
+            session.Version++;
+            model.GlobalPosition = session.AttackGlobalPosition;
+            StartPositionLock(caster, session.Version, session.AttackGlobalPosition, PositionLockSeconds * pace);
+            return;
+        }
+
         var planned = ComputeDesiredGlobalPositionByFoot(casterNode, targetFoot, AttackDistance, caster.Side);
-        if (planned.DistanceTo(GetModelRoot(casterNode).GlobalPosition) < MinimumMoveDistance)
+
+        if (session.Teleported && !session.Returning &&
+            planned.DistanceTo(model.GlobalPosition) < MinimumMoveDistance)
+        {
+            CancelActiveTween(session);
+            session.PendingAttackRequested = false;
+            session.CurrentTarget = target;
+            session.AttackGlobalPosition = planned;
+            session.Version++;
+            StartPositionLock(caster, session.Version, planned, PositionLockSeconds * pace);
+            return;
+        }
+
+        if (!session.Teleported && planned.DistanceTo(model.GlobalPosition) < MinimumMoveDistance)
             return;
 
+        bool wasAlreadyOut = session.Teleported;
+        CancelActiveTween(session);
         session.Teleported = true;
+        session.Returning = false;
+        session.PendingAttackRequested = false;
+        session.CurrentTarget = target;
         session.AttackGlobalPosition = planned;
+        if (!wasAlreadyOut)
+            session.NextChainUsesSecondClip = true;
         session.Version++;
         var version = session.Version;
 
-        MainFile.Logger.Info($"[MeiLinMove] Move to target. origin={session.OriginGlobalPosition}, targetFoot={targetFoot}, planned={planned}, distance={AttackDistance:0.#}");
+        MainFile.Logger.Info($"[MeiLinMove] Dash to target. origin={session.OriginGlobalPosition}, targetFoot={targetFoot}, planned={planned}, chainedTargetSwitch={wasAlreadyOut}, pace={pace:0.##}");
+        if (!wasAlreadyOut)
+            TryPlayDashReadyAnimation(casterNode);
         PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "leave_origin");
         RaiseAboveEnemies(casterNode, targetNode, session);
-        GetModelRoot(casterNode).GlobalPosition = planned;
-        PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_target");
-        StartPositionLock(caster, version, planned, 0.8f);
 
-        await Cmd.CustomScaledWait(0.01f, 0.01f);
+        var arrived = await RunMotionTweenAsync(
+            casterNode,
+            model,
+            session,
+            version,
+            planned,
+            MathF.Max(0.05f, DashDurationSeconds * pace),
+            returning: false);
+
+        if (!arrived || session.Version != version || !GodotObject.IsInstanceValid(casterNode))
+            return;
+
+        model.GlobalPosition = planned;
+        PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_target");
+        StartPositionLock(caster, version, planned, PositionLockSeconds * pace);
     }
 
     public static void ScheduleReturnAfterSegment(Creature caster, string commandName, bool isFinalSegment)
@@ -97,25 +301,33 @@ public static class MeiLinAttackMovementController
         if (!session.Teleported)
             return;
 
-        var duration = MathF.Max(0.2f, MeiLinCommandVfxCoordinator.GetCommandDurationSeconds(commandName));
+        var pace = MathF.Max(0.2f, GetPaceMultiplier());
+        var animScale = MathF.Max(1f, MeiLinCommandVfxCoordinator.GetAttackAnimTimeScale());
+        var rawDuration = MathF.Max(0.45f, MeiLinCommandVfxCoordinator.GetCommandDurationSeconds(commandName));
+        var scaledPlayDuration = rawDuration / animScale;
+
         if (!isFinalSegment)
         {
             session.Version++;
             var version = session.Version;
-            StartPositionLock(caster, version, session.AttackGlobalPosition, duration + 0.35f);
+            var abandonedHold = scaledPlayDuration + AbandonedSegmentReturnPadSeconds * pace;
+            StartPositionLock(caster, version, session.AttackGlobalPosition, abandonedHold + 0.1f);
             _ = ReturnAfterDelayAsync(
                 caster,
                 version,
-                duration + AbandonedSegmentReturnPadSeconds,
+                abandonedHold,
                 interruptedCommandName: commandName);
             return;
         }
 
         session.Version++;
-        _ = ReturnAfterDelayAsync(caster, session.Version, duration + ReturnPadSeconds);
+        var finalVersion = session.Version;
+        var finalHold = MathF.Max(MinimumFinalReturnHoldSeconds, scaledPlayDuration + ReturnPadSeconds * pace);
+        StartPositionLock(caster, finalVersion, session.AttackGlobalPosition, finalHold + 0.05f);
+        _ = ReturnAfterDelayAsync(caster, finalVersion, finalHold);
     }
 
-    public static void ForceReturnSoon(Creature caster, float delaySeconds = 0.05f, string? interruptedCommandName = null)
+    public static void ForceReturnSoon(Creature caster, float delaySeconds = 0.04f, string? interruptedCommandName = null)
     {
         if (!string.IsNullOrWhiteSpace(interruptedCommandName))
             MeiLinBattleAnimationService.AbortActiveAttack(caster);
@@ -136,13 +348,31 @@ public static class MeiLinAttackMovementController
         MovementSession? session = null;
         try
         {
-            await Cmd.CustomScaledWait(MathF.Max(0.01f, seconds), MathF.Max(0.01f, seconds));
+            if (seconds > 0f)
+                await Cmd.CustomScaledWait(MathF.Max(0.01f, seconds), MathF.Max(0.01f, seconds));
 
             if (!Sessions.TryGetValue(caster, out session) ||
                 !session.Teleported ||
                 session.Version != version)
             {
                 return;
+            }
+
+            // If another attack card is already queued in ActionQueueSet (or starting), hold position
+            // so MeiLin chains directly into the next attack instead of teleporting back and forth.
+            var deferredSeconds = 0f;
+            while (deferredSeconds < MaxChainDeferSeconds && ShouldDeferReturnForQueuedAttack(caster, session))
+            {
+                StartPositionLock(caster, version, session.AttackGlobalPosition, ChainDeferStepSeconds + 0.05f);
+                await Cmd.CustomScaledWait(ChainDeferStepSeconds, ChainDeferStepSeconds);
+                deferredSeconds += ChainDeferStepSeconds;
+
+                if (!Sessions.TryGetValue(caster, out session) ||
+                    !session.Teleported ||
+                    session.Version != version)
+                {
+                    return;
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(interruptedCommandName))
@@ -165,13 +395,19 @@ public static class MeiLinAttackMovementController
                 return;
             }
 
-            var origin = session.HasOrigin ? session.OriginGlobalPosition : GetModelRoot(casterNode).GlobalPosition;
+            var model = GetModelRoot(casterNode);
+            var origin = session.HasOrigin ? session.OriginGlobalPosition : model.GlobalPosition;
+
+            session.Returning = true;
             PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "leave_target");
+            MainFile.Logger.Info($"[MeiLinMove] Teleport return to origin. origin={origin}");
+
+            CancelActiveTween(session);
+            RestoreAlpha(model, session);
             RestoreLayer(casterNode, session);
             ResetSession(session);
 
-            MainFile.Logger.Info($"[MeiLinMove] Return to origin. origin={origin}");
-            GetModelRoot(casterNode).GlobalPosition = origin;
+            model.GlobalPosition = origin;
             PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_origin");
 
             if (!string.IsNullOrWhiteSpace(interruptedCommandName))
@@ -181,8 +417,120 @@ public static class MeiLinAttackMovementController
         {
             MainFile.Logger.Info($"[MeiLinMove] Return failed. ex={ex.GetType().Name}: {ex.Message}");
             if (session != null)
+            {
+                CancelActiveTween(session);
                 ResetSession(session);
+            }
         }
+    }
+
+    private static async Task<bool> RunMotionTweenAsync(
+        NCreature casterNode,
+        Node2D model,
+        MovementSession session,
+        int version,
+        Vector2 destination,
+        float durationSeconds,
+        bool returning)
+    {
+        if (!GodotObject.IsInstanceValid(casterNode) || !GodotObject.IsInstanceValid(model))
+            return false;
+
+        var tree = casterNode.GetTree();
+        if (tree == null || !GodotObject.IsInstanceValid(tree))
+            return false;
+
+        CancelActiveTween(session);
+
+        var originalAlpha = session.HasOriginalAlpha ? session.OriginalAlpha : model.Modulate.A;
+        var fade = MathF.Min(DashFadeSeconds, durationSeconds * 0.35f);
+        var tween = model.CreateTween();
+        session.ActiveTween = tween;
+        session.ActiveModel = model;
+
+        try
+        {
+            tween.SetParallel(true);
+            tween.TweenProperty(model, "global_position", destination, durationSeconds)
+                .SetTrans(Tween.TransitionType.Quad)
+                .SetEase(returning ? Tween.EaseType.InOut : Tween.EaseType.Out);
+
+            if (fade > 0.005f)
+            {
+                tween.TweenProperty(model, "modulate:a", originalAlpha * TravelAlphaMultiplier, fade)
+                    .SetTrans(Tween.TransitionType.Sine)
+                    .SetEase(Tween.EaseType.Out);
+                tween.TweenProperty(model, "modulate:a", originalAlpha, fade)
+                    .SetDelay(MathF.Max(0f, durationSeconds - fade))
+                    .SetTrans(Tween.TransitionType.Sine)
+                    .SetEase(Tween.EaseType.In);
+            }
+
+            while (ReferenceEquals(session.ActiveTween, tween) &&
+                   session.Version == version &&
+                   GodotObject.IsInstanceValid(model) &&
+                   tween.IsRunning())
+            {
+                await casterNode.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            }
+
+            if (!ReferenceEquals(session.ActiveTween, tween) ||
+                session.Version != version ||
+                !GodotObject.IsInstanceValid(model))
+            {
+                return false;
+            }
+
+            RestoreAlpha(model, session);
+            session.ActiveTween = null;
+            session.ActiveModel = null;
+            return true;
+        }
+        finally
+        {
+            if (ReferenceEquals(session.ActiveTween, tween))
+            {
+                if (tween.IsValid())
+                    tween.Kill();
+                session.ActiveTween = null;
+                session.ActiveModel = null;
+            }
+
+            if (GodotObject.IsInstanceValid(model))
+                RestoreAlpha(model, session);
+        }
+    }
+
+    private static void TryPlayDashReadyAnimation(NCreature casterNode)
+    {
+        try
+        {
+            var spine = casterNode.Visuals?.SpineBody;
+            if (spine != null && spine.HasAnimation("attack_ready"))
+                spine.GetAnimationState()?.SetAnimation("attack_ready", loop: false);
+        }
+        catch
+        {
+        }
+    }
+
+    private static void CancelActiveTween(MovementSession session)
+    {
+        if (session.ActiveTween is { } tween && tween.IsValid())
+            tween.Kill();
+
+        if (session.ActiveModel is { } model && GodotObject.IsInstanceValid(model))
+            RestoreAlpha(model, session);
+
+        session.ActiveTween = null;
+        session.ActiveModel = null;
+    }
+
+    private static void RestoreAlpha(Node2D model, MovementSession session)
+    {
+        var color = model.Modulate;
+        color.A = session.HasOriginalAlpha ? session.OriginalAlpha : 1f;
+        model.Modulate = color;
     }
 
     private static async void StartPositionLock(Creature caster, int version, Vector2 position, float seconds)
@@ -194,6 +542,7 @@ public static class MeiLinAttackMovementController
             {
                 if (!Sessions.TryGetValue(caster, out var session) ||
                     !session.Teleported ||
+                    session.Returning ||
                     session.Version != version)
                 {
                     return;
@@ -416,15 +765,69 @@ public static class MeiLinAttackMovementController
     internal static Node2D GetModelRoot(NCreature creatureNode) =>
         creatureNode.Visuals.GetNodeOrNull<Node2D>("ModelRoot") ?? creatureNode.Body;
 
+    private static bool ShouldDeferReturnForQueuedAttack(Creature caster, MovementSession session)
+    {
+        if (session.PendingAttackRequested)
+            return true;
+
+        try
+        {
+            var queueSet = RunManager.Instance?.ActionQueueSet;
+            if (queueSet == null || queueSet.IsEmpty)
+                return false;
+
+            var ready = queueSet.GetReadyAction();
+            if (ready != null)
+            {
+                if (ready is EndPlayerTurnAction)
+                    return false;
+
+                if (ready is PlayCardAction playCard)
+                    return IsAttackPlayCardAction(playCard);
+            }
+
+            // Queue is still non-empty (e.g., current attack card finishing while next queued action transitions).
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool IsAttackPlayCardAction(PlayCardAction playCard)
+    {
+        try
+        {
+            var cardProp = playCard.GetType().GetProperty("Card",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            if (cardProp?.GetValue(playCard) is MegaCrit.Sts2.Core.Models.CardModel card)
+                return card.Type == CardType.Attack;
+        }
+        catch
+        {
+        }
+
+        // Fallback if card cannot be resolved yet: allow brief deferral until CardPlayingEvent fires.
+        return true;
+    }
+
     private static void ResetSession(MovementSession session)
     {
+        CancelActiveTween(session);
         session.HasOrigin = false;
         session.Teleported = false;
+        session.Returning = false;
+        session.PendingAttackRequested = false;
+        session.NextChainUsesSecondClip = false;
+        session.CurrentTarget = null;
         session.OriginGlobalPosition = Vector2.Zero;
         session.AttackGlobalPosition = Vector2.Zero;
         session.HasOriginalLayer = false;
         session.OriginalZIndex = 0;
         session.OriginalZAsRelative = true;
+        session.HasOriginalAlpha = false;
+        session.OriginalAlpha = 1f;
         session.Version++;
     }
 }

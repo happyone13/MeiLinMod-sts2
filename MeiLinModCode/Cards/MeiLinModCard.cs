@@ -9,6 +9,8 @@ using MeiLinCharacterModel = MeiLinMod.MeiLinModCode.Character.MeiLinMod;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
 using STS2RitsuLib.Scaffolding.Content;
 
 namespace MeiLinMod.MeiLinModCode.Cards;
@@ -116,9 +118,11 @@ public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, 
         if (Type == CardType.Attack)
         {
             MeiLinBattleAnimationService.PrepareNextAttackContext(Owner.Creature, cardPlay.Target);
+            MeiLinAttackMovementController.NotifyAttackCardStarting(Owner.Creature, cardPlay.Target);
             return;
         }
 
+        MeiLinAttackMovementController.ReturnImmediatelyForNonAttack(Owner.Creature);
         if (Type == CardType.Skill)
             await PlayConfiguredTimeline(cardPlay.Target);
     }
@@ -157,7 +161,8 @@ public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, 
 
     private Task PlayConfiguredTimeline(MegaCrit.Sts2.Core.Entities.Creatures.Creature? target)
     {
-        if (MeiLinReplayVisuals.ShouldSkip(Owner?.Creature))
+        if (MeiLinReplayVisuals.ShouldSkip(Owner?.Creature) ||
+            SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
             return Task.CompletedTask;
 
         if (Owner?.Creature == null || Owner.Character == null || string.IsNullOrWhiteSpace(CombatTimelineName))

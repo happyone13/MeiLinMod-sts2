@@ -6,6 +6,8 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
 using MeiLinMod.MeiLinModCode.Config;
 using MeiLinMod.MeiLinModCode.Mechanics.CardHoldOverlay;
 using FileAccess = Godot.FileAccess;
@@ -40,7 +42,8 @@ public static class MeiLinCommandVfxCoordinator
         string commandName,
         Creature? caster,
         Creature? target = null,
-        MeiLinCommandVfxPlaybackOptions? options = null)
+        MeiLinCommandVfxPlaybackOptions? options = null,
+        float speedScale = 1f)
     {
         if (!MeiLinModConfig.UseCombatEffects)
             return null;
@@ -60,6 +63,7 @@ public static class MeiLinCommandVfxCoordinator
             return null;
 
         options ??= new MeiLinCommandVfxPlaybackOptions();
+        var effectiveScale = MathF.Max(0.25f, speedScale);
 
         var root = new Node2D { Name = $"MeiLinCommandVfx_{SafeNodeName(commandName)}" };
         room.CombatVfxContainer.AddChild(root);
@@ -70,14 +74,14 @@ public static class MeiLinCommandVfxCoordinator
             if (string.IsNullOrWhiteSpace(effect.ScenePath))
                 continue;
 
-            var delay = MathF.Max(0f, effect.DelayMs / 1000f);
+            var delay = MathF.Max(0f, effect.DelayMs / (1000f * effectiveScale));
             StartAfter(root, delay, () => PlayEffect(root, room, effect, caster, target, options, reuseInRoom));
         }
 
         if (options.LogTimelineEvents)
             LogTimeline(commandName, command);
 
-        AutoFreeAfter(root, EstimateCommandDurationSeconds(command) + 2f);
+        AutoFreeAfter(root, EstimateCommandDurationSeconds(command) / effectiveScale + 1.5f);
         return root;
     }
 
@@ -86,6 +90,19 @@ public static class MeiLinCommandVfxCoordinator
         command = default!;
         var config = LoadConfig();
         return config != null && config.Commands.TryGetValue(commandName, out command!);
+    }
+
+    public static IEnumerable<string> GetAllConfiguredScenePaths()
+    {
+        var config = LoadConfig();
+        if (config == null)
+            return [];
+
+        return config.Commands.Values
+            .SelectMany(command => command.Effects)
+            .Select(effect => effect.ScenePath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.Ordinal)!;
     }
 
     public static MeiLinVfxPrewarmReport PreloadConfiguredScenes()
@@ -137,6 +154,13 @@ public static class MeiLinCommandVfxCoordinator
         Func<Task>? onHit = null,
         MeiLinCommandVfxPlaybackOptions? options = null)
     {
+        if (SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
+        {
+            if (onHit != null)
+                await onHit();
+            return;
+        }
+
         using var actionScope = MeiLinAnimationSequenceManager.BeginAction($"commandSet:{commandSetName}");
         MeiLinTimelineLease timeline = MeiLinTimelineGeneration.Begin(caster);
         var config = LoadConfig();
@@ -169,7 +193,10 @@ public static class MeiLinCommandVfxCoordinator
             return;
 
         if (commandSet.PlayDelay > 0f)
-            await Cmd.CustomScaledWait(commandSet.PlayDelay / 1000f, commandSet.PlayDelay / 1000f);
+        {
+            var playDelay = commandSet.PlayDelay / (1000f * GetCastTimelineSpeedScale(isReadyStep: false));
+            await Cmd.CustomScaledWait(playDelay, playDelay);
+        }
         if (!timeline.IsCurrent)
             return;
 
@@ -217,6 +244,13 @@ public static class MeiLinCommandVfxCoordinator
         Func<Task>? onHit = null,
         MeiLinCommandVfxPlaybackOptions? options = null)
     {
+        if (SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
+        {
+            if (onHit != null)
+                await onHit();
+            return;
+        }
+
         using var actionScope = MeiLinAnimationSequenceManager.BeginAction("commandSequence");
         MeiLinTimelineLease timeline = MeiLinTimelineGeneration.Begin(caster);
         var hitFired = false;
@@ -267,6 +301,9 @@ public static class MeiLinCommandVfxCoordinator
         await hitReached.Task;
     }
 
+    public static float GetAttackAnimTimeScale() =>
+        SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast ? 1.65f : 1.30f;
+
     public static float GetCommandDurationSeconds(string commandName)
     {
         if (!TryGetCommand(commandName, out var command))
@@ -293,9 +330,14 @@ public static class MeiLinCommandVfxCoordinator
             return;
         }
 
-        MeiLinAnimationSequenceManager.MarkActionBusy(
-            $"segment:{commandName}",
-            EstimateCommandDurationSeconds(command) + 0.25f);
+        if (SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
+            return;
+
+        var pace = SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast ? 0.65f : 1f;
+        var busySeconds = IsAttackCommand(command)
+            ? MathF.Min(EstimateCommandDurationSeconds(command), 0.36f) * pace
+            : (EstimateCommandDurationSeconds(command) + 0.15f) * pace;
+        MeiLinAnimationSequenceManager.MarkActionBusy($"segment:{commandName}", busySeconds);
 
         var room = NCombatRoom.Instance;
         if (room == null)
@@ -319,16 +361,19 @@ public static class MeiLinCommandVfxCoordinator
             PlayCharacterAction(casterNode, animation.AnimationName, queueEndAnimation);
 
         var fallbackHitDelay = GetFirstHitDelaySeconds(command);
-        var hitWait = fallbackHitDelay >= 0f
+        var rawHitWait = fallbackHitDelay >= 0f
             ? fallbackHitDelay
             : waitTime > 0f
-                ? MathF.Min(waitTime * 0.25f, 0.12f)
-                : 0.12f;
+                ? MathF.Min(waitTime * 0.25f, 0.10f)
+                : 0.08f;
+        var hitWait = queueEndAnimation
+            ? rawHitWait * pace
+            : MathF.Min(rawHitWait, 0.075f) * pace;
 
         PlayCommandEffects(commandName, caster, target, options);
-        ScheduleCombatFeedback(room, command, target, hitWait);
+        ScheduleCombatFeedback(room, command, target, hitWait, allowHitstop: queueEndAnimation);
 
-        MainFile.Logger.Info($"[MeiLinVfx] Segment wait. command={commandName}, hitWait={hitWait:0.###}, originalWait={waitTime:0.###}, queueEnd={queueEndAnimation}");
+        MainFile.Logger.Info($"[MeiLinVfx] Segment wait. command={commandName}, hitWait={hitWait:0.###}, originalWait={waitTime:0.###}, queueEnd={queueEndAnimation}, pace={pace:0.##}");
 
         if (hitWait > 0f)
             await Cmd.CustomScaledWait(hitWait, hitWait);
@@ -343,6 +388,15 @@ public static class MeiLinCommandVfxCoordinator
     {
         MeiLinTimelineLease timeline = MeiLinTimelineGeneration.Begin(caster);
         await PlayCommandTimelineCoreAsync(commandName, caster, target, onHit, options, timeline);
+    }
+
+    private static float GetCastTimelineSpeedScale(bool isReadyStep)
+    {
+        var isFast = SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast;
+        if (isReadyStep)
+            return isFast ? 1.95f : 1.55f;
+
+        return isFast ? 1.60f : 1.30f;
     }
 
     private static async Task PlayCommandTimelineCoreAsync(
@@ -366,9 +420,9 @@ public static class MeiLinCommandVfxCoordinator
             return;
         }
 
-        MeiLinAnimationSequenceManager.MarkActionBusy(
-            $"timeline:{commandName}",
-            EstimateCommandDurationSeconds(command) + 0.25f);
+        var isFast = SaveManager.Instance.PrefsSave.FastMode == FastModeType.Fast;
+        var isReadyStep = commandName.EndsWith("_ready", StringComparison.OrdinalIgnoreCase);
+        var speedScale = GetCastTimelineSpeedScale(isReadyStep);
 
         var room = NCombatRoom.Instance;
         if (room == null)
@@ -389,7 +443,7 @@ public static class MeiLinCommandVfxCoordinator
 
         var animation = command.Animation.FirstOrDefault();
         var animationDuration = MathF.Max(0f, animation?.DurationMs ?? 0f) / 1000f;
-        var animationDelay = MathF.Max(0f, animation?.DelayMs ?? 0f) / 1000f;
+        var animationDelay = MathF.Max(0f, animation?.DelayMs ?? 0f) / (1000f * speedScale);
 
         if (animationDelay > 0f)
             await Cmd.CustomScaledWait(animationDelay, animationDelay);
@@ -401,6 +455,7 @@ public static class MeiLinCommandVfxCoordinator
             try
             {
                 casterNode.SpineAnimation.SetAnimation(animation.AnimationName, animation.Loop);
+                TrySetTrackTimeScale(casterNode.SpineAnimation.GetAnimationState()?.GetCurrent(0), speedScale);
                 animationDuration = MathF.Max(animationDuration, casterNode.GetCurrentAnimationLength());
             }
             catch (Exception ex)
@@ -409,18 +464,28 @@ public static class MeiLinCommandVfxCoordinator
             }
         }
 
-        PlayCommandEffects(commandName, caster, target, options);
+        var scaledDuration = animationDuration / speedScale;
+        if (isReadyStep)
+            scaledDuration = MathF.Min(scaledDuration, isFast ? 0.20f : 0.26f);
 
-        var hitDelay = GetFirstHitDelaySeconds(command);
-        if (onHit != null && hitDelay >= 0f)
+        MeiLinAnimationSequenceManager.MarkActionBusy(
+            $"timeline:{commandName}",
+            MathF.Max(0.12f, scaledDuration + 0.10f));
+
+        PlayCommandEffects(commandName, caster, target, options, speedScale);
+
+        var rawHitDelay = GetFirstHitDelaySeconds(command);
+        if (onHit != null && rawHitDelay >= 0f)
         {
+            var hitDelay = MathF.Min(rawHitDelay / speedScale, isFast ? 0.21f : 0.28f);
             var hitTask = RunHitAfter(hitDelay, onHit, timeline);
-            await Cmd.CustomScaledWait(MathF.Max(animationDuration, hitDelay), MathF.Max(animationDuration, hitDelay));
+            var totalWait = MathF.Max(scaledDuration, hitDelay);
+            await Cmd.CustomScaledWait(totalWait, totalWait);
             await hitTask;
         }
-        else if (animationDuration > 0f)
+        else if (scaledDuration > 0f)
         {
-            await Cmd.CustomScaledWait(animationDuration, animationDuration);
+            await Cmd.CustomScaledWait(scaledDuration, scaledDuration);
         }
     }
 
@@ -577,7 +642,12 @@ public static class MeiLinCommandVfxCoordinator
             if (state == null)
                 return;
 
+            var attackScale = IsAttackAnimation(animationName)
+                ? GetAttackAnimTimeScale()
+                : 1f;
+
             state.SetAnimation(animationName, loop: false);
+            TrySetTrackTimeScale(state.GetCurrent(0), attackScale);
 
             if (queueEndAnimation)
             {
@@ -586,12 +656,26 @@ public static class MeiLinCommandVfxCoordinator
                     state.AddAnimation(endAnimation, 0f, loop: false);
 
                 if (IsAttackAnimation(animationName))
-                    QueueBattleIdleToIdle(state);
+                    state.AddAnimation("idle", 0f, loop: true);
             }
         }
         catch (Exception ex)
         {
             MainFile.Logger.Info($"[MeiLinVfx] Character segment animation failed. anim={animationName}, ex={ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private static void TrySetTrackTimeScale(MegaTrackEntry? entry, float timeScale)
+    {
+        if (entry == null || MathF.Abs(timeScale - 1f) < 0.001f)
+            return;
+
+        try
+        {
+            entry.BoundObject?.Call("set_time_scale", timeScale);
+        }
+        catch
+        {
         }
     }
 
@@ -631,8 +715,7 @@ public static class MeiLinCommandVfxCoordinator
             if (state == null)
                 return;
 
-            state.SetAnimation("b_idle_to_idle", loop: false);
-            state.AddAnimation("idle", 0f, loop: true);
+            state.SetAnimation("idle", loop: true);
         }
         catch (Exception ex)
         {
@@ -712,7 +795,8 @@ public static class MeiLinCommandVfxCoordinator
         NCombatRoom room,
         MeiLinCommandVfxCommand command,
         Creature? target,
-        float hitDelaySeconds)
+        float hitDelaySeconds,
+        bool allowHitstop = true)
     {
         if (target == null || !IsAttackCommand(command))
             return;
@@ -720,7 +804,7 @@ public static class MeiLinCommandVfxCoordinator
         var anticipationDelay = MathF.Max(0f, hitDelaySeconds - TargetGlowLeadSeconds);
         var hitDelay = MathF.Max(0f, hitDelaySeconds);
         StartAfter(room, anticipationDelay, () => PlayTargetAnticipationGlow(room, command, target));
-        StartAfter(room, hitDelay, () => TriggerTargetHitFeedback(room, target));
+        StartAfter(room, hitDelay, () => TriggerTargetHitFeedback(room, target, allowHitstop));
     }
 
     private static bool IsAttackCommand(MeiLinCommandVfxCommand command)
@@ -748,12 +832,12 @@ public static class MeiLinCommandVfxCoordinator
         AutoFreeAfter(root, 1.2f);
     }
 
-    private static void TriggerTargetHitFeedback(NCombatRoom room, Creature target)
+    private static void TriggerTargetHitFeedback(NCombatRoom room, Creature target, bool allowHitstop = true)
     {
         TryTriggerTargetHitFx(target);
 
         var tree = room.GetTree();
-        if (tree != null)
+        if (allowHitstop && tree != null)
             _ = MeiLinTimelineHitstop.PlayAsync(tree);
 
         StartAfter(room, CameraShakeDelaySeconds, () =>

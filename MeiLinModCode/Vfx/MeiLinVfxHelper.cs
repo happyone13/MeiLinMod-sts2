@@ -8,11 +8,34 @@ namespace MeiLinMod.MeiLinModCode.Vfx;
 
 public static class MeiLinVfxHelper
 {
-    private const string DelayMeta = "meilin_vfx_delay_sec";
-    private const string PreviewAnimationProperty = "preview_animation";
+    private static readonly StringName DelayMeta = new("meilin_vfx_delay_sec");
+    private static readonly StringName PreviewAnimationProperty = new("preview_animation");
+    private static readonly StringName SpineSpriteClass = new("SpineSprite");
     private const string DefaultAnimation = "animation";
     private static readonly object SceneCacheLock = new();
     private static readonly Dictionary<string, PackedScene?> SceneCache = new(StringComparer.Ordinal);
+
+    internal static void SeedScene(string scenePath, PackedScene? scene)
+    {
+        if (string.IsNullOrWhiteSpace(scenePath) || scene == null)
+            return;
+
+        lock (SceneCacheLock)
+        {
+            SceneCache[scenePath] = scene;
+        }
+    }
+
+    internal static bool IsSceneCached(string scenePath)
+    {
+        if (string.IsNullOrWhiteSpace(scenePath))
+            return false;
+
+        lock (SceneCacheLock)
+        {
+            return SceneCache.TryGetValue(scenePath, out var cached) && cached != null;
+        }
+    }
 
     public static MeiLinVfxPrewarmReport Prewarm(IEnumerable<string> scenePaths)
     {
@@ -119,6 +142,16 @@ public static class MeiLinVfxHelper
                 return cachedScene;
         }
 
+        if (MeiLinBudgetedScenePrewarmer.TryTakeLoadedImmediate(scenePath, out var threadedScene) && threadedScene != null)
+        {
+            lock (SceneCacheLock)
+            {
+                SceneCache[scenePath] = threadedScene;
+            }
+
+            return threadedScene;
+        }
+
         PackedScene? scene;
         try
         {
@@ -146,8 +179,10 @@ public static class MeiLinVfxHelper
 
     public static void TriggerParticles(Node root)
     {
-        foreach (var node in EnumerateNodes(root))
+        var nodes = CollectNodes(root);
+        for (int i = 0; i < nodes.Count; i++)
         {
+            var node = nodes[i];
             if (node is not GpuParticles2D particles)
                 continue;
 
@@ -171,12 +206,21 @@ public static class MeiLinVfxHelper
         var lease = OneShotVfxPool.Find(root);
         int generation = lease?.Generation ?? 0;
         bool IsCurrent() => lease?.IsCurrent(generation) ?? GodotObject.IsInstanceValid(root);
-        var nodes = lease?.Nodes ?? EnumerateNodes(root).ToList();
+        var nodes = lease?.Nodes ?? CollectNodes(root);
         HideDelayedNodes(nodes);
 
         var sprites = new List<(Node Node, MegaSprite Sprite, string AnimationName, float Delay)>();
-        var spineNodes = lease?.Spines ?? nodes.Where(node => node.IsClass("SpineSprite"))
-            .Select(node => (Node: node, Sprite: new MegaSprite(node))).ToList();
+        var spineNodes = lease?.Spines;
+        if (spineNodes == null)
+        {
+            spineNodes = new List<(Node Node, MegaSprite Sprite)>();
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var node = nodes[i];
+                if (node.IsClass(SpineSpriteClass))
+                    spineNodes.Add((node, new MegaSprite(node)));
+            }
+        }
         foreach (var (node, sprite) in spineNodes)
         {
             try
@@ -287,32 +331,41 @@ public static class MeiLinVfxHelper
         }
     }
 
-    private static IEnumerable<Node> EnumerateNodes(Node root)
+    private static List<Node> CollectNodes(Node root)
     {
-        yield return root;
-
-        foreach (Node child in root.GetChildren())
+        var result = new List<Node>(8);
+        var stack = new Stack<Node>(8);
+        stack.Push(root);
+        while (stack.Count > 0)
         {
-            foreach (var nested in EnumerateNodes(child))
-                yield return nested;
+            var current = stack.Pop();
+            result.Add(current);
+            int childCount = current.GetChildCount();
+            for (int i = childCount - 1; i >= 0; i--)
+                stack.Push(current.GetChild(i));
         }
+
+        return result;
     }
 
     private static float EstimateParticleDuration(List<Node> nodes)
     {
+        bool hasParticles = false;
         var max = 0f;
-        foreach (var node in nodes)
+        for (int i = 0; i < nodes.Count; i++)
         {
+            var node = nodes[i];
             if (node is not GpuParticles2D particles)
                 continue;
 
+            hasParticles = true;
             var speed = MathF.Max(0.01f, (float)particles.SpeedScale);
             var delay = GetEffectiveDelay(node);
             var duration = delay + ((float)particles.Lifetime + (float)particles.Preprocess) / speed;
             max = MathF.Max(max, duration);
         }
 
-        return max + 0.15f;
+        return hasParticles ? max + 0.15f : 0f;
     }
 
     private static string? ResolveAnimationName(Node node, MegaSprite sprite, string fallbackAnimationName)

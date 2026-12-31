@@ -8,7 +8,7 @@ namespace MeiLinMod.MeiLinModCode.Services;
 
 public static class MeiLinAudioService
 {
-    private const float MeiLinVoiceGain = 2f;
+    private const float MeiLinVoiceGain = 2.6f;
     private const float UltimateVoiceScale = 0.28f;
     private const float UltimateEffectScale = 0.16f;
 

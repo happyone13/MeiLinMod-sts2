@@ -4,6 +4,8 @@ using MeiLinMod.MeiLinModCode.Services;
 using MeiLinMod.MeiLinModCode.Vfx;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
 using STS2RitsuLib.Patching.Models;
 
 namespace MeiLinMod.MeiLinModCode.Patches;
@@ -36,7 +38,8 @@ public sealed class MeiLinTriggerAnimPatch : IPatchMethod
         if (!isMeiLin)
             return true;
 
-        if (MeiLinReplayVisuals.ShouldSkip(creature))
+        if (MeiLinReplayVisuals.ShouldSkip(creature) ||
+            SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
         {
             __result = Task.CompletedTask;
             return false;

@@ -30,7 +30,7 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         var root = manifest.RootElement;
 
         Assert.Equal("MeiLinMod", root.GetProperty("id").GetString());
-        Assert.Equal("v0.4.9", root.GetProperty("version").GetString());
+        Assert.Equal("v0.4.10", root.GetProperty("version").GetString());
         Assert.Equal("v0.114.0", root.GetProperty("min_game_version").GetString());
         Assert.True(root.GetProperty("affects_gameplay").GetBoolean());
 
@@ -59,12 +59,15 @@ public sealed class MigrationDependencyTests : CombatTestSuite
     }
 
     [Fact]
-    public async Task Version_114_build_and_hash_participation_are_explicit()
+    public async Task Version_115_build_and_hash_participation_are_explicit()
     {
         await InitializeBattle();
 
         var projectText = File.ReadAllText(RepoFile("MeiLinMod.csproj"));
-        Assert.Contains("<Sts2TargetVersion Condition=\"'$(Sts2TargetVersion)' == ''\">114</Sts2TargetVersion>", projectText);
+        Assert.Contains("<Sts2TargetVersion Condition=\"'$(Sts2TargetVersion)' == ''\">115</Sts2TargetVersion>", projectText);
+        Assert.Contains("Sts2Path115", projectText);
+        Assert.Contains("STS2_115_PATH=$(Sts2Path115)", projectText);
+        Assert.Contains("STS2_115", projectText);
         Assert.Contains("Sts2Path114", projectText);
         Assert.Contains("STS2_114_PATH=$(Sts2Path114)", projectText);
         Assert.Contains("STS2_114", projectText);

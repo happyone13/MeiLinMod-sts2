@@ -25,8 +25,8 @@ public static class MeiLinAnimationSequenceManager
     {
         ["enter_b_idle"] = new("idle_to_b_idle", false, "b_idle", true),
         ["exit_b_idle"] = new("b_idle_to_idle", false, "idle", true),
-        ["attack_end"] = new("attack_end", false, "b_idle_to_idle", false, "idle", true),
-        ["u2_attack_end"] = new("u2_attack_end", false, "b_idle_to_idle", false, "idle", true),
+        ["attack_end"] = new("attack_end", false, "idle", true),
+        ["u2_attack_end"] = new("u2_attack_end", false, "idle", true),
     };
 
     private static bool _isFocused;

@@ -1,0 +1,17 @@
+{
+  "MEILINMOD_MEI_LIN_MOD.aromaPrinciple": "[sine][blue]不吉な気配が満ちていますね……ここはわたくしが先陣を切りましょう！[/blue][/sine]",
+  "MEILINMOD_MEI_LIN_MOD.banter.alive.endTurnPing": "わたくしはお待ちしております。",
+  "MEILINMOD_MEI_LIN_MOD.banter.dead.endTurnPing": "わたくしにはまだ修行が足りぬようです。",
+  "MEILINMOD_MEI_LIN_MOD.cardsModifierDescription": "メイリンのカードが報酬やショップに出現するようになる。",
+  "MEILINMOD_MEI_LIN_MOD.cardsModifierTitle": "メイリンのカード",
+  "MEILINMOD_MEI_LIN_MOD.description": "香族の最後の修行者：[gold]メイリン[/gold]\n香族の教え「衆生を愛する」を貫くため、彼女は今も歩み続ける。",
+  "MEILINMOD_MEI_LIN_MOD.eventDeathPrevention": "げほっ、げほっ……\n「失敗は成功のもと」と言いますし！\n次こそは必ず……",
+  "MEILINMOD_MEI_LIN_MOD.goldMonologue": "[sine]このような金銭は、わたくしにはあまり用がありませんね。[/sine]",
+  "MEILINMOD_MEI_LIN_MOD.possessiveAdjective": "彼女の",
+  "MEILINMOD_MEI_LIN_MOD.pronounObject": "彼女",
+  "MEILINMOD_MEI_LIN_MOD.pronounPossessive": "彼女の",
+  "MEILINMOD_MEI_LIN_MOD.pronounSubject": "彼女",
+  "MEILINMOD_MEI_LIN_MOD.title": "メイリン",
+  "MEILINMOD_MEI_LIN_MOD.titleObject": "メイリン",
+  "MEILINMOD_MEI_LIN_MOD.unlockText": "[pink]{Prerequisite}[/pink]で1回プレイすると、このキャラクターが解放される。"
+}

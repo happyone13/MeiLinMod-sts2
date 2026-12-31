@@ -1,0 +1,5 @@
+{
+  "MEILINMOD_YU_JIN_POTION.title": "残り火ポーション",
+  "MEILINMOD_YU_JIN_POTION.description": "敵1体に[gold]残り火[/gold]を{Ember:diff()}与える。",
+  "MEILINMOD_YU_JIN_POTION.selectionScreenPrompt": "敵を1体選択"
+}
