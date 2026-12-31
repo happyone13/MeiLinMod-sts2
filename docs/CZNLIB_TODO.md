@@ -22,10 +22,10 @@
 
 每项单独提交，限工具、测试和记录。输入从命令行提供，输出放在 `tmp/`。不覆盖游戏目录，不改战斗结算或资源。
 
-1. [ ] 在 `YukiMod/tools` 增加可重复运行的 Godot 无头包检查。读取 `LinSkin.cs`、`ChizuruSkin.cs` 对应的必需资源清单，挂载给定 PCK，使用 `ResourceLoader.Exists` 核对当前 13 个去重路径。缺一项要打印完整路径并以非零码退出。补齐一例故意缺失的测试。
-2. [ ] 在 `cznlib/tests/cznlib.Tests` 增加五语诊断词条一致性测试。核对 `eng/jpn/kor/zhs/zht` 的 `warmup`、`spine_batch`、`benchmark` 标题与描述，检查空值与重复键。输出缺失语言和键名。
-3. [ ] 在 `YukiMod/tools` 做只读 Spine 事件清单工具。输入骨骼文件，输出版本、动画名、时长、事件名和时间。当前 `chaos_yuki.skel` 应报告 4.2.29、零事件。核对 `jump` 等配置引用并列出未匹配项，禁止自动改骨骼。
-4. [ ] 在 `MeiLinMod-sts2/tools/cznlib` 增加 `cznlib.benchmark` 日志转 CSV 工具。附两份小样本和预期 CSV。按会话、角色、UG/UX、开关组合保留原始值，标记零帧或缺字段的无效样本，禁止把缺测记成收益。
+1. [x] 在 `YukiMod/tools` 增加可重复运行的 Godot 无头包检查。读取 `LinSkin.cs`、`ChizuruSkin.cs` 对应的必需资源清单，挂载给定 PCK，使用 `ResourceLoader.Exists` 核对当前 13 个去重路径。缺一项要打印完整路径并以非零码退出。补齐一例故意缺失的测试。
+2. [x] 在 `cznlib/tests/cznlib.Tests` 增加五语诊断词条一致性测试。核对 `eng/jpn/kor/zhs/zht` 的 `warmup`、`spine_batch`、`benchmark` 标题与描述，检查空值与重复键。输出缺失语言和键名。
+3. [x] 在 `YukiMod/tools` 做只读 Spine 事件清单工具。输入骨骼文件，输出版本、动画名、时长、事件名和时间。当前 `chaos_yuki.skel` 应报告 4.2.29、零事件。核对 `jump` 等配置引用并列出未匹配项，禁止自动改骨骼。
+4. [x] 在 `MeiLinMod-sts2/tools/cznlib` 增加 `cznlib.benchmark` 日志转 CSV 工具。附两份小样本和预期 CSV。按会话、角色、UG/UX、开关组合保留原始值，标记零帧或缺字段的无效样本，禁止把缺测记成收益。
 
 ## 本地复查
 
@@ -44,3 +44,12 @@ godot --headless --path ../cznlib --fixed-fps 60 --quit-after 240 res://tools/go
 ## 2027-01-01 验证记录
 
 cznlib 单测 125 项通过，Godot 无头探针通过。三个正式项目和两个角色测试工程编译成功。三个 PCK 已分别导出并在同一 Godot 进程中挂载，凛与千鹤的 13 个必需路径均可解析。尚未启动游戏或执行游戏内 TestTheSpire 套件，实机验收项保持未勾选。
+
+## 2027-01-01 DevEco 独立任务验证记录
+
+以下 4 项均只提交工具/测试/样本/文档，临时输出位于各自 `tmp/`，未覆盖游戏目录，未改战斗结算或资源，未推送远端。
+
+- 皮肤 PCK 检查（YukiMod `26861fb`）：`python tools/test_check_skin_pck.py --positive-pck tmp/pck_check/YukiMod_positive.pck`。从 `LinSkin.cs`（7 项）与 `ChizuruSkin.cs`（6 项）提取并去重得到 13 个必需路径；正向 `RESULT PASS checked=13 missing=0`（退出码 0）；故意缺失负向 `RESULT FAIL checked=13 missing=1` 并打印 `MISSING res://YukiMod/skins/lin/scenes/characters/lin_rest_site.tscn`（退出码 1）。
+- 五语词条一致性（cznlib `f7554d8`）：`dotnet test E:\DATA\GODOT\MyMod\cznlib\tests\cznlib.Tests\cznlib.Tests.csproj -p:RunPckExport=false -p:CopyModOnBuild=false -p:RitsuLibAutoCopy=false`，132 项全部通过（新增 7 项，覆盖真实五语通过、缺失语言、缺失键、空/空白值、原始 JSON 重复键）。使用 `Utf8JsonReader` 扫描并定位到具体语言与键名。
+- Spine 事件清单（YukiMod `1122bdc`）：`python tools/test_spine_event_inventory.py`。`chaos_yuki.skel` 报告 `SPINE_VERSION 4.2.29`、61 个动画、事件定义 0、动画事件 0；扫描 `ChaosTeleportAttackProfiles.cs` 得到引用 `jump`，`UNMATCHED jump`；骨骼 SHA-256 与 mtime 前后一致。
+- 性能日志转 CSV（MeiLinMod-sts2 `2c91f2b9`）：`python tools/cznlib/test_log_to_csv.py`。按实际 `cznlib.benchmark:benchmark_enabled=... combo_frames=...` 快照格式解析，保留原始值；`sample_valid` 4 行全部有效，`sample_invalid` 6 行全部无效并标记零帧/缺字段/关闭/缺上下文原因，缺失指标留空而非填 0；两份输出与预期 CSV 严格一致。
