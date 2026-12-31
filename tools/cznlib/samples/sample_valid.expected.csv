@@ -1,0 +1,5 @@
+session,character,ugux,warmup,spine_batch,benchmark,seq,t,benchmark_enabled,combo_frames,first_cinematic_max_ms,combo_p99_ms,draw_calls,vram_mb,valid,invalid_reason
+s1,meilin,ug,on,on,on,000011,2.500000,True,180,42.50,38.25,321,1536.0,1,
+s1,meilin,ux,on,on,on,000013,4.000000,True,240,37.00,45.50,310,1536.0,1,
+s1,meilin,ug,off,on,on,000015,6.000000,True,200,51.25,41.75,329,1540.5,1,
+s2,yuki,ug,on,off,on,000021,8.250000,True,160,40.00,35.00,280,1200.0,1,

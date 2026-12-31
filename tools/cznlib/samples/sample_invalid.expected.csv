@@ -1,0 +1,7 @@
+session,character,ugux,warmup,spine_batch,benchmark,seq,t,benchmark_enabled,combo_frames,first_cinematic_max_ms,combo_p99_ms,draw_calls,vram_mb,valid,invalid_reason
+s3,,ug,on,on,on,000031,2.000000,True,120,20.00,25.00,300,1000.0,0,missing_context:character
+s4,meilin,ux,on,on,on,000041,4.000000,True,0,12.00,20.00,300,1024.0,0,zero_combo_frames
+s4,meilin,ux,on,on,on,000042,5.000000,True,100,15.00,22.00,,,0,"missing_fields:draw_calls,vram_mb"
+s4,meilin,ux,on,on,on,000043,6.000000,False,90,10.00,11.00,200,800.0,0,benchmark_disabled
+s4,meilin,ux,on,on,on,000044,7.000000,True,50,0.00,18.50,250,900.0,0,zero_first_cinematic
+s4,meilin,ux,on,on,on,000046,9.000000,True,60,13.00,,260,910.0,0,missing_fields:combo_p99_ms

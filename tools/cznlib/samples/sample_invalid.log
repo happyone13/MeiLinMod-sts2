@@ -1,0 +1,10 @@
+Godot Engine v4.5.1.stable.mono.official - headless diagnostic log sample
+schema=1 seq=000030 t=1.000000 mod=cznlib channel=presentation event=benchmark.context session=s3 ugux=ug warmup=on spine_batch=on benchmark=on
+schema=1 seq=000031 t=2.000000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=True combo_frames=120 first_cinematic_max_ms=20.00 combo_p99_ms=25.00 draw_calls=300 vram_mb=1000.0
+schema=1 seq=000040 t=3.000000 mod=cznlib channel=presentation event=benchmark.context session=s4 character=meilin ugux=ux warmup=on spine_batch=on benchmark=on
+schema=1 seq=000041 t=4.000000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=True combo_frames=0 first_cinematic_max_ms=12.00 combo_p99_ms=20.00 draw_calls=300 vram_mb=1024.0
+schema=1 seq=000042 t=5.000000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=True combo_frames=100 first_cinematic_max_ms=15.00 combo_p99_ms=22.00
+schema=1 seq=000043 t=6.000000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=False combo_frames=90 first_cinematic_max_ms=10.00 combo_p99_ms=11.00 draw_calls=200 vram_mb=800.0
+schema=1 seq=000044 t=7.000000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=True combo_frames=50 first_cinematic_max_ms=0.00 combo_p99_ms=18.50 draw_calls=250 vram_mb=900.0
+schema=1 seq=000045 t=8.000000 mod=cznlib channel=resources event=snapshot cznlib.warmup:queue=0
+schema=1 seq=000046 t=9.000000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=True combo_frames=60 first_cinematic_max_ms=13.00 draw_calls=260 vram_mb=910.0

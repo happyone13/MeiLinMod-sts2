@@ -1,0 +1,9 @@
+Godot Engine v4.5.1.stable.mono.official - headless diagnostic log sample
+schema=1 seq=000010 t=1.000000 mod=cznlib channel=presentation event=benchmark.context session=s1 character=meilin ugux=ug warmup=on spine_batch=on benchmark=on
+schema=1 seq=000011 t=2.500000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=True combo_frames=180 first_cinematic_max_ms=42.50 combo_p99_ms=38.25 draw_calls=321 vram_mb=1536.0 | cznlib.warmup:queue=0
+schema=1 seq=000012 t=3.100000 mod=cznlib channel=presentation event=benchmark.context session=s1 character=meilin ugux=ux warmup=on spine_batch=on benchmark=on
+schema=1 seq=000013 t=4.000000 mod=cznlib channel=resources event=snapshot cznlib.warmup:queue=0 | cznlib.benchmark:benchmark_enabled=True combo_frames=240 first_cinematic_max_ms=37.00 combo_p99_ms=45.50 draw_calls=310 vram_mb=1536.0
+schema=1 seq=000014 t=5.000000 mod=cznlib channel=presentation event=benchmark.context session=s1 character=meilin ugux=ug warmup=off spine_batch=on benchmark=on
+schema=1 seq=000015 t=6.000000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=True combo_frames=200 first_cinematic_max_ms=51.25 combo_p99_ms=41.75 draw_calls=329 vram_mb=1540.5
+schema=1 seq=000020 t=7.000000 mod=cznlib channel=presentation event=benchmark.context session=s2 character=yuki ugux=ug warmup=on spine_batch=off benchmark=on
+schema=1 seq=000021 t=8.250000 mod=cznlib channel=resources event=snapshot cznlib.benchmark:benchmark_enabled=True combo_frames=160 first_cinematic_max_ms=40.00 combo_p99_ms=35.00 draw_calls=280 vram_mb=1200.0
