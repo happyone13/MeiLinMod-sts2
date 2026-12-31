@@ -1,0 +1,15 @@
+{
+  "id": "MeiLinMod",
+  "name": "MeiLinMod",
+  "author": "lozalia",
+  "description": "MeiLin playable character mod for Slay the Spire 2.",
+  "version": "v0.4.10",
+  "has_pck": true,
+  "has_dll": true,
+  "dependencies": [
+    { "id": "STS2-RitsuLib", "min_version": "0.6.26" },
+    { "id": "cznlib", "min_version": "1.1.0" }
+  ],
+  "min_game_version": "v0.115.0",
+  "affects_gameplay": true
+}
