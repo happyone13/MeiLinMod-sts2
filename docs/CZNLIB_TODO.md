@@ -2,6 +2,8 @@
 
 三个仓库使用 `feat/cznlib-combat-motion`。梅玲基于 `public_beta` 的 `ef901af5` 及 0.115 提交 `bb9b3d7a`，友纪从 `feat/lin-skin` 的 `bc6a634` 接入，cznlib 从 `master` 的 `63545af` 开始。Dahlia `08d9278` 仅作兼容性参考。
 
+**下一轮工作见 [DevEco 夜间任务单](CZNLIB_DEVECO_NIGHT.md)**。2027-01-01 作者已反馈本轮实机运行正常，以下未勾选项保留为专项复测清单。上轮四项辅助工具与验证记录已在三个远端分支核对过。
+
 ## 已完成
 
 - [x] 梅玲和友纪只构建 STS2 0.115，强制依赖 cznlib 1.1.0 与 RitsuLib 0.6.26。角色项目直接引用同级前置源码。前置的 DLL、Spine DLL 与 PCK 独立部署。
