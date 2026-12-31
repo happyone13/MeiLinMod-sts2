@@ -78,6 +78,14 @@ public static class MeiLinUxPresentation
             return;
         }
 
+#if MEILIN_CZNLIB
+        using var cinematic = Mechanics.CardHoldOverlay.MeiLinPresentation.BeginCinematic(caster);
+        if (cinematic == null)
+        {
+            await onHit(false);
+            return;
+        }
+#endif
         MeiLinBattleAnimationService.ClearPendingContext(caster);
         MeiLinAttackMovementController.ReturnImmediatelyForNonAttack(caster);
 
@@ -95,7 +103,11 @@ public static class MeiLinUxPresentation
                         stage.Set("opening", opening);
                     stage.Set("keep_cutin", Callable.From(() => CanPresent(room)));
                     room.AddChild(stage);
+#if MEILIN_CZNLIB
+                    bool Current() => CanPresent(room) && cinematic.IsCurrent && caster.IsAlive;
+#else
                     bool Current() => CanPresent(room);
+#endif
                     await WaitForOpeningAsync(stage, Current);
                     prepared = await CinematicFirstDraw.PrepareAsync(stage, Current);
                     if (prepared)

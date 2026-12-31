@@ -135,28 +135,39 @@ public static class MeiLinAttackMovementController
     public static void OnCombatEnded(CombatEndedEvent _)
     {
 #if MEILIN_CZNLIB
+        MeiLinPresentation.Reset();
         // Keep the generation monotonic for delayed callbacks that look up the same creature.
         foreach (var pair in Sessions)
-        {
-            var session = pair.Value;
-            CancelActiveTween(session);
-            if (session.Teleported && session.HasOrigin &&
-                session.OriginModel is { } model && GodotObject.IsInstanceValid(model) &&
-                !model.IsQueuedForDeletion() && model.IsInsideTree())
-            {
-                model.GlobalPosition = session.OriginGlobalPosition;
-                RestoreAlpha(model, session);
-                if (session.HasOriginalLayer)
-                {
-                    model.ZAsRelative = session.OriginalZAsRelative;
-                    model.ZIndex = session.OriginalZIndex;
-                }
-            }
-            ResetSession(session);
-        }
+            RestoreAndReset(pair.Value);
 #endif
         MeiLinBattleAnimationService.ResetCombatState();
     }
+
+#if MEILIN_CZNLIB
+    internal static void CancelMovement(Creature caster)
+    {
+        if (Sessions.TryGetValue(caster, out var session))
+            RestoreAndReset(session);
+    }
+
+    private static void RestoreAndReset(MovementSession session)
+    {
+        CancelActiveTween(session);
+        if (session.Teleported && session.HasOrigin &&
+            session.OriginModel is { } model && GodotObject.IsInstanceValid(model) &&
+            !model.IsQueuedForDeletion() && model.IsInsideTree())
+        {
+            model.GlobalPosition = session.OriginGlobalPosition;
+            RestoreAlpha(model, session);
+            if (session.HasOriginalLayer)
+            {
+                model.ZAsRelative = session.OriginalZAsRelative;
+                model.ZIndex = session.OriginalZIndex;
+            }
+        }
+        ResetSession(session);
+    }
+#endif
 
     public static void NotifyAttackCardStarting(Creature? caster, Creature? target)
     {

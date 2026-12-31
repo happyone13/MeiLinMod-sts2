@@ -58,6 +58,10 @@ public static class MeiLinAnimationSequenceManager
     {
         if (!IsValidCard(card) || IsFocusSuppressed() || IsActionBusy)
             return;
+#if MEILIN_CZNLIB
+        if (!MeiLinPresentation.CanStandby(card.Owner?.Creature))
+            return;
+#endif
 
         var creatureNode = GetCreatureNode(card);
         if (creatureNode == null || IsPlayingActionAnimation(creatureNode))
@@ -87,6 +91,10 @@ public static class MeiLinAnimationSequenceManager
 
         if (!playAnimation || IsActionBusy)
             return;
+#if MEILIN_CZNLIB
+        if (!MeiLinPresentation.CanStandby(card.Owner?.Creature))
+            return;
+#endif
 
         ExitBattleIdle(card);
     }

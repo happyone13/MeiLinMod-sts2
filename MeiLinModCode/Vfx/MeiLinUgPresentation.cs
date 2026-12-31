@@ -56,6 +56,14 @@ public static class MeiLinUgPresentation
             return;
         }
 
+#if MEILIN_CZNLIB
+        using var cinematic = Mechanics.CardHoldOverlay.MeiLinPresentation.BeginCinematic(caster);
+        if (cinematic == null)
+        {
+            await onHit(false);
+            return;
+        }
+#endif
         MeiLinBattleAnimationService.ClearPendingContext(caster);
         MeiLinAttackMovementController.ReturnImmediatelyForNonAttack(caster);
 
@@ -75,6 +83,9 @@ public static class MeiLinUgPresentation
                             !CombatManager.Instance.IsOverOrEnding &&
                             MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseCombatEffects &&
                             MeiLinSharedSettings.UltimateCinematicsEnabled);
+#if MEILIN_CZNLIB
+                    prepared = prepared && cinematic.IsCurrent && caster.IsAlive;
+#endif
                     if (prepared)
                     {
                         var visuals = new Godot.Collections.Array<GodotObject>();

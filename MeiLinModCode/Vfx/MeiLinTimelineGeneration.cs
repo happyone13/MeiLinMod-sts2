@@ -15,6 +15,10 @@ internal readonly record struct MeiLinTimelineLease(
     int Generation)
 {
     public bool IsCurrent => MeiLinTimelineGeneration.IsCurrent(this);
+#if MEILIN_CZNLIB
+    // Superseding a visual must never invalidate the command's damage callback.
+    public cznlib.Presentation.CznActionLease? Presentation { get; init; }
+#endif
 }
 
 internal static class MeiLinTimelineGeneration

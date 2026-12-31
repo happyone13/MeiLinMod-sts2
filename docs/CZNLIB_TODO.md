@@ -11,6 +11,13 @@
 - [x] 验证两个构建的程序集依赖及输出清单，覆盖超时、取消、连续动作和镜像落点。
 - [ ] 实机对照同目标连打、换目标、多段中断、非攻击牌、结束回合、死亡和切房。检查位置、透明度、层级、命中次数，普通、快速、瞬间各一轮。
 
+## 第二批交付
+
+- [x] cznlib 增加 `CznPresentationLock` 和 `CznActionLease`。按角色持有，支持优先级抢占、同级显式替换、最短保护期、超时和重置。
+- [x] 梅玲接入悬停、普攻、技能时间轴、UG/UX 和死亡清理。命中回调继续使用角色原有时间轴判断，动作被抢占后旧回调不能写回待机。
+- [x] cznlib 的 107 个测试通过。Godot 4.5.1 无头探针覆盖大招抢占冲刺、过期释放及透明度恢复。梅玲两种构建均通过。
+- [ ] 游戏中复查选牌退出、普攻衔接技能、UG/UX 命中时追击、冲刺中死亡和复活，确认每次伤害只结算一次。
+
 ## 复查
 
 从梅玲仓库执行。`UseCznLib` 是构建开关，默认关闭。开启后需要同级 cznlib 源码、对应分支的 1.1.0 前置及 RitsuLib 0.6.26。部署时使用构建输出中的清单，不能用根目录的旧版清单覆盖。前置的 DLL、Spine DLL 和 PCK 需独立部署。
@@ -18,7 +25,7 @@
 ```powershell
 dotnet build MeiLinMod.csproj -p:UseCznLib=true -p:IsInnerGodotExport=true -p:RitsuLibAutoCopy=false "-p:ModsPath=$PWD/tmp/motion/shared/" "-p:LegacyModsPath=$PWD/tmp/motion/shared/"
 dotnet build MeiLinMod.csproj -p:UseCznLib=false -p:IsInnerGodotExport=true -p:RitsuLibAutoCopy=false "-p:ModsPath=$PWD/tmp/motion/legacy/" "-p:LegacyModsPath=$PWD/tmp/motion/legacy/"
-dotnet test ../cznlib/tests/cznlib.Tests/cznlib.Tests.csproj --filter FullyQualifiedName~CombatMotionTests
+dotnet test ../cznlib/tests/cznlib.Tests/cznlib.Tests.csproj -p:RunPckExport=false -p:CopyModOnBuild=false -p:RitsuLibAutoCopy=false
 dotnet build ../cznlib/cznlib.csproj -p:VerifyCombatMotion=true -p:RunPckExport=false -p:CopyModOnBuild=false -p:RitsuLibAutoCopy=false
 godot --headless --path ../cznlib --fixed-fps 60 --quit-after 240 res://tools/godot/VerifyCombatMotion.tscn
 ```
@@ -27,7 +34,6 @@ Godot 使用 4.5.1 Mono，确认输出包含 `CombatMotion PASS`。这里验证�
 
 ## 后续顺序
 
-1. 参考 Dahlia 的 PresentationLock 和 ActionLease，按角色对象和动作代次保护待机、攻击、必杀、死亡。验证选牌退出和复活，未注册角色保持原行为。
-2. 区分队列中的本地攻击、其他玩家和未知动作，验证联机交错出牌。雪接入瞬移、群体落点、Spine 命中事件与超时回退，琳验证局部坐标归位。
-3. 补独立角色皮肤读档、切档、缺资源回退和 NCard 实例预览查询。验证雪的外部皮肤与 Dahlia 的旧注册接口。
-4. 对象池增加租用代次。预热和 Spine 合批分别开关，对比首发 UG/UX 最大帧耗时、连击 P99、绘制调用和显存后再决定默认值。
+1. 区分队列中的本地攻击、其他玩家和未知动作，验证联机交错出牌。雪接入瞬移、群体落点、Spine 命中事件与超时回退，琳验证局部坐标归位。
+2. 补独立角色皮肤读档、切档、缺资源回退和 NCard 实例预览查询。验证雪的外部皮肤与 Dahlia 的旧注册接口。
+3. 对象池增加租用代次。预热和 Spine 合批分别开关，对比首发 UG/UX 最大帧耗时、连击 P99、绘制调用和显存后再决定默认值。
