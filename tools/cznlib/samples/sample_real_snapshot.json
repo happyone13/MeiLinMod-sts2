@@ -1,0 +1,10 @@
+{
+  "default": {
+    "session": "s-real",
+    "character": "meilin",
+    "ugux": "ug",
+    "warmup": "on",
+    "spine_batch": "on",
+    "benchmark": "on"
+  }
+}
