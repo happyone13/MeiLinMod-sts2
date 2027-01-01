@@ -1,3 +1,5 @@
+using cznlib.Presentation;
+using cznlib.Warmup;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -51,7 +53,7 @@ public static class MeiLinUxPresentation
     {
         if (!MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseCombatEffects || !MeiLinSharedSettings.UltimateCinematicsEnabled) return;
         if (_scene != null) return;
-        if (MeiLinBudgetedScenePrewarmer.TryTakeLoadedImmediate(ScenePath, out var preloaded) && preloaded != null)
+        if (CznScenePrewarmer.TryTakeLoadedImmediate(ScenePath, out var preloaded) && preloaded != null)
         {
             _scene = preloaded;
             return;
@@ -103,7 +105,7 @@ public static class MeiLinUxPresentation
                     room.AddChild(stage);
                     bool Current() => CanPresent(room) && cinematic.IsCurrent && caster.IsAlive;
                     await WaitForOpeningAsync(stage, Current);
-                    prepared = await CinematicFirstDraw.PrepareAsync(stage, Current);
+                    prepared = await CznCinematicFirstDraw.PrepareAsync(stage, Current);
                     if (prepared)
                     {
                         var visuals = new Godot.Collections.Array<GodotObject>();

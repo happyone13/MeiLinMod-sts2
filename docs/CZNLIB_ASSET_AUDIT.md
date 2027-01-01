@@ -41,13 +41,8 @@
    （2,505,399 B ×2）、`res://YukiMod/skins/lin/animations/czn_1018/effect/screen_fx_collapse_impulse_b.png` 与
    `res://cznlib/animations/common/effect/screen_fx_collapse_impulse_b.png`（2,236,117 B ×2）、
    `spine/q/1027.skel` 跨两仓库重复（1,743,820 B ×2）。仅列候选，未做任何合并。
-3. **友纪死人立绘资源路径拼写缺失（确定性）**：`YukiModCode/Mechanics/CardHoldOverlay/YukiBattleDeadOverlay.cs:169`
-   引用 `res://YukiMod/ArtWorks/modspine/deadcg/deadcg_chaos_yuki/deadcg_chaos_yuki_skel_date.tres`，
-   实际文件为 `..._skel_data.tres`（`date` vs `data`）；已确认该 `.tres` 实际存在，故按缺失候选报告。
-4. **梅玲 UX Spine 资源指向不存在的 `spine/ug/` 路径**：3 个 `.tres` 共 6 条确定性缺失：
-   `res://MeiLinMod/spine/ux/{1027_skill_x_part_1,1027_skill_x_part_1_b_01,meirin_1027_skill_x_eff_2}/*.tres`
-   分别引用 `res://MeiLinMod/spine/ug/<同名>.atlas|.skel`，但 `spine/ug/` 下不存在这三个目录；
-   实际同名资源位于 `spine/ux/` 或 `spine/effect/generated/` 等位置（仅静态候选，未改路径）。
+3. **友纪死亡立绘已核实可用路径**。`YukiBattleDeadOverlay.cs:167–182` 优先检查 `_skel_data.tres`，本轮 PCK 导出记录包含 `deadcg_chaos_yuki_skel_data.tres`。`_skel_date.tres` 仅是旧拼写回退，不需要补一份文件。
+4. **梅玲 UX 有三份旧描述文件共六条失效引用**。`res://MeiLinMod/spine/ux/{1027_skill_x_part_1,1027_skill_x_part_1_b_01,meirin_1027_skill_x_eff_2}/*.tres` 指向不存在的 `spine/ug/` 资源。现用 `scenes/vfx/generated/skill_x/meirin_1027_skill_x_eff_screen.tscn` 读取 `spine/effect/generated/` 下的骨骼数据。本轮 PCK 中 UX 场景可挂载并渲染，旧文件保留，待核对外部引用。
 5. **旧 `.import` 指向已删除源文件 67 条**：其中 YukiMod 51 个、梅玲 16 个（如
    `res://YukiMod/images/card_portraits/1.png.import` → 源图缺失；梅玲 `res://MeiLinMod/images/powers/gen_xing.png.import`
    等）。`.import` 仍被源树保留并可能进入导出过滤检查，属可清理候选，本批未删除。

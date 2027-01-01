@@ -1,3 +1,4 @@
+using cznlib.Warmup;
 using System.Diagnostics;
 using Godot;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -49,7 +50,7 @@ public static class MeiLinBattleVfxPrewarmer
 
                 int waitFrames = 0;
                 while (!MeiLinVfxHelper.IsSceneCached(scenePath) &&
-                       !MeiLinBudgetedScenePrewarmer.IsCompletedOrFailed(scenePath) &&
+                       !CznScenePrewarmer.IsCompletedOrFailed(scenePath) &&
                        waitFrames < 20)
                 {
                     await NextFrame(room);

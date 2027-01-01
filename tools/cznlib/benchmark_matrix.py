@@ -51,43 +51,27 @@ CONTEXT_FIELDS = [
 ]
 REQUIRED_CONTEXT = ["character", "ugux", "warmup", "spine_batch", "benchmark"]
 
-# Capabilities checked against the docs available inside MeiLinMod-sts2 only.
-# No external repository or game process was inspected for A4. "wired" means
-# the entry point is explicitly recorded in M docs; "unverified" means it is
-# not confirmed and the cell must be marked as such rather than assumed good.
+# A wired sampling window does not imply any Spine replacement was eligible.
+# Yuki enters the window before dispatching to either custom skin handler.
 SKIN_CAPABILITIES = {
-    "meilin": {
-        "sampling_entry": "MeiLinUgPresentation / MeiLinUxPresentation (CznDebug.DumpResourceSnapshot manual snapshot)",
-        "sampling_status": "unverified",
-        "sampling_note": "M docs confirm presentation entries and manual DumpResourceSnapshot, but do not record a MeiLin CznBenchmarkRuntime.BeginCinematic call",
-        "spine_batch_entry": "cznlib CznSpineBatcher via CZNLIB_SPINE_BATCH (global switch)",
-        "spine_batch_status": "condition_unverified",
-        "spine_batch_note": "M docs do not record a MeiLin-specific spine batching hit condition; on/off cells are planned and must be verified in-game",
-    },
-    "yuki": {
-        "sampling_entry": "CznBenchmarkRuntime.BeginCinematic (YukiUgPresentation / YukiUxPresentation)",
+    name: {
+        "sampling_entry": entry,
         "sampling_status": "wired",
-        "sampling_note": "M runtime audit records Yuki calling CznBenchmarkRuntime.BeginCinematic for UG/UX sampling",
-        "spine_batch_entry": "cznlib CznSpineBatcher via CZNLIB_SPINE_BATCH (global switch)",
+        "sampling_note": f"Combo marker: {combo}. Verify that the cinematic actually played.",
+        "spine_batch_entry": "CznSpineBatcher.TryUpgradeNode / UpgradeNodeOrSubtree",
         "spine_batch_status": "condition_unverified",
-        "spine_batch_note": "M docs record the global switch and Yuki custom runtime, but not a per-animation hit condition",
-    },
-    "lin": {
-        "sampling_entry": "YukiSkinRegistry custom runtime (LinCloseCombatMotion / Lin presentation)",
-        "sampling_status": "unverified",
-        "sampling_note": "M docs describe Lin as an independent skin runtime but do not record a CznBenchmarkRuntime.BeginCinematic call",
-        "spine_batch_entry": "cznlib CznSpineBatcher via CZNLIB_SPINE_BATCH (global switch)",
-        "spine_batch_status": "condition_unverified",
-        "spine_batch_note": "M docs do not record a Lin-specific spine batching hit condition",
-    },
-    "chizuru": {
-        "sampling_entry": "YukiSkinRegistry custom runtime (ChizuruAnimationCoordinator / UxTimeline)",
-        "sampling_status": "unverified",
-        "sampling_note": "M docs describe Chizuru as an independent skin runtime and flag synchronous loads/Task.Delay, but do not record a CznBenchmarkRuntime.BeginCinematic call",
-        "spine_batch_entry": "cznlib CznSpineBatcher via CZNLIB_SPINE_BATCH (global switch)",
-        "spine_batch_status": "condition_unverified",
-        "spine_batch_note": "M docs do not record a Chizuru-specific spine batching hit condition",
-    },
+        "spine_batch_note": "Require an eligible stock SpineSprite and an upgraded counter delta. " + note,
+    }
+    for name, entry, combo, note in (
+        ("meilin", "MeiLinPresentation.BeginCinematic -> CznActionLease(Cinematic)",
+         "MeiLinAttackMovementController", "Local RentForPlayback does not request conversion."),
+        ("yuki", "YukiUgPresentation / YukiUxPresentation -> BeginCinematic",
+         "YukiMeleeTeleportAttackPatch", "AcquireNativeVfx intentionally keeps native SpineSprite."),
+        ("lin", "YukiUgPresentation / YukiUxPresentation -> BeginCinematic -> LinUgAttack / LinUxAttack",
+         "LinCloseCombatMotion", "Custom handler, no direct upgrade call in the skin."),
+        ("chizuru", "YukiUgPresentation / YukiUxPresentation -> BeginCinematic -> ChizuruSkin",
+         "ChizuruAnimationCoordinator", "Custom handler, no direct upgrade call in the skin."),
+    )
 }
 
 PLAN_COLUMNS = [
@@ -261,6 +245,15 @@ def parse_row(raw: dict[str, str], fallback: dict[str, str] | None) -> dict[str,
         value = fallback.get(name, "")
         return str(value).strip() if value is not None else ""
 
+    for name in (*CONTEXT_FIELDS, "run_id", "session", "cold_start"):
+        value, supplied = (raw.get(name) or "").strip(), (fallback.get(name) or "").strip()
+        if not value or not supplied:
+            continue
+        normalize = (normalize_switch if name in (*SWITCH_FIELDS, "benchmark") else
+                     str.lower if name in ("character", "ugux") else str.strip)
+        if normalize(value) != normalize(supplied):
+            reasons.append(f"metadata_conflict:{name}")
+
     character = normalize_character(field("character"))
     if not character:
         reasons.append("missing_context:character")
@@ -399,17 +392,23 @@ def aggregate_rows(
 
     # A run id may not appear under two different context/switch signatures.
     signatures: dict[str, set[tuple[str, ...]]] = {}
+    session_runs: dict[str, set[str]] = {}
     for _, parsed in parsed_rows:
         if not parsed["run_id"]:
             continue
+        if parsed["session"]:
+            session_runs.setdefault(str(parsed["session"]), set()).add(str(parsed["run_id"]))
         signature = (
             str(parsed["character"]), str(parsed["ugux"]), str(parsed["warmup"]),
             str(parsed["spine_batch"]), str(parsed["device"]), str(parsed["quality"]),
-            str(parsed["game_build"]),
+            str(parsed["game_build"]), str(parsed["benchmark"]), str(parsed["cold_start"]),
         )
         signatures.setdefault(str(parsed["run_id"]), set()).add(signature)
     conflicts = {run_id for run_id, sigs in signatures.items() if len(sigs) > 1}
     for _, parsed in parsed_rows:
+        if len(session_runs.get(str(parsed["session"]), ())) > 1:
+            parsed["reasons"].append("session_run_conflict")
+            parsed["valid"] = False
         if parsed["run_id"] in conflicts:
             parsed["reasons"].append("run_context_conflict")
             parsed["valid"] = False

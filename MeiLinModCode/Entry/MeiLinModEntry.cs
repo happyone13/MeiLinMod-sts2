@@ -1,3 +1,4 @@
+using cznlib.Warmup;
 using Godot;
 using Godot.Bridge;
 using MegaCrit.Sts2.Core.Modding;
@@ -38,7 +39,7 @@ public partial class MainFile : Node
 
         if (MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseChaosCardDynamicPortraits)
         {
-            MeiLinBudgetedScenePrewarmer.EnqueueRange(
+            CznScenePrewarmer.EnqueueRange(
                 CardSpinePortraitPatch.GetDynamicPortraitScenePaths(),
                 CardSpinePortraitPatch.SeedScene);
         }
@@ -48,17 +49,17 @@ public partial class MainFile : Node
 
         if (MeiLinSharedSettings.UltimateCinematicsEnabled)
         {
-            MeiLinBudgetedScenePrewarmer.Enqueue(MeiLinUgPresentation.ScenePath, MeiLinUgPresentation.SeedScene);
-            MeiLinBudgetedScenePrewarmer.Enqueue(MeiLinUxPresentation.ScenePath, MeiLinUxPresentation.SeedScene);
+            CznScenePrewarmer.Enqueue(MeiLinUgPresentation.ScenePath, MeiLinUgPresentation.SeedScene);
+            CznScenePrewarmer.Enqueue(MeiLinUxPresentation.ScenePath, MeiLinUxPresentation.SeedScene);
         }
 
-        MeiLinBudgetedScenePrewarmer.EnqueueRange(
+        CznScenePrewarmer.EnqueueRange(
             MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths(),
             MeiLinVfxHelper.SeedScene);
-        MeiLinBudgetedScenePrewarmer.EnqueueRange(
+        CznScenePrewarmer.EnqueueRange(
             MeiLinAttackMovementController.GetPreloadScenePaths(),
             MeiLinVfxHelper.SeedScene);
-        MeiLinBudgetedScenePrewarmer.EnqueueRange(
+        CznScenePrewarmer.EnqueueRange(
             MeiLinStanceVfxController.GetPreloadScenePaths(),
             MeiLinVfxHelper.SeedScene);
 

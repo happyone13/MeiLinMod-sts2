@@ -2,11 +2,19 @@
 
 三个仓库使用 `feat/cznlib-combat-motion`。梅玲基于 `public_beta` 的 `ef901af5` 及 0.115 提交 `bb9b3d7a`，友纪从 `feat/lin-skin` 的 `bc6a634` 接入，cznlib 从 `master` 的 `63545af` 开始。Dahlia `08d9278` 仅作兼容性参考。
 
-**下一轮工作见 [DevEco 夜间任务单](CZNLIB_DEVECO_NIGHT.md)**。2027-01-01 作者已反馈本轮实机运行正常，以下未勾选项保留为专项复测清单。上轮四项辅助工具与验证记录已在三个远端分支核对过。
+作者已实测通过上一版。1.2.0 是后续迁移，游戏内回归仍待执行。完整清单见 [DevEco 任务单](CZNLIB_DEVECO_NIGHT.md)。
+
+## 1.2.0 复核与下一步
+
+- [x] A4 的[性能矩阵](../tools/cznlib/BENCHMARK_MATRIX.md)覆盖四套角色或皮肤、UG/UX、预热与合批开关，每组 3 次独立冷启动，共 96 格。已验证合成样本和冲突处理，实测数据尚未录入。
+- [x] D1 由 132 增至 136 项单测。新增 `TimeoutAndLateSignalAreIsolatedForActorsSharingRequestNumbers`、`TimedOutProtectedLeaseCannotExtendOrReleaseTheNextAction`、`ClearingPoolsDoesNotReuseGenerationsOrInvalidateOtherObjects`、`SamplingResetDiscardsPreviousFrameAndReopensFirstCinematic`。
+- [x] D2 探针覆盖首帧中断、父节点退出、租用代次、预热取消和两类缓存。D3 开发指南位于 `cznlib/docs/zh-cn/guide/character-runtime.md`。
+- [x] 两角色使用 `CznCinematicFirstDraw` 和 `CznScenePrewarmer`。友纪原生特效由 `AcquireNativeVfx` 分池复用，角色保留原生信号和粒子清理。
+- [ ] 优先验证友纪瞬移和 U2 连击、换肤中断与切房，随后处理梅玲 `RentForPlayback` 的归属父节点与播放父节点分离。保留双方的结算和时间轴。
 
 ## 已完成
 
-- [x] 梅玲和友纪只构建 STS2 0.115，强制依赖 cznlib 1.1.0 与 RitsuLib 0.6.26。角色项目直接引用同级前置源码。前置的 DLL、Spine DLL 与 PCK 独立部署。
+- [x] 梅玲和友纪只构建 STS2 0.115，强制依赖 cznlib 1.2.0 与 RitsuLib 0.6.26。角色项目直接引用同级前置源码。前置的 DLL、Spine DLL 与 PCK 独立部署。
 - [x] 梅玲保留 170 距离、原倍速与瞬间模式，接入冲刺、同玩家攻击续接、动作抢占与死亡清理。角色保留伤害结算与时间轴。
 - [x] 友纪接入瞬移锚点、命中等待及超时隔离。当前 `chaos_yuki.skel` 事件数为 0，U3 准备结束时补放起跳特效。凛用局部坐标归位。千鹤按施法者判断攻击、技能与能力续接，有等待上限。
 - [x] 友纪、凛、千鹤和外部皮肤统一按档案恢复。资源缺失时保留偏好，激活异常时回滚。保留外部注册回调和 Dahlia 调用的特效池旧签名。支持 NCard 单实例预览。
@@ -43,7 +51,15 @@ godot --headless --path ../cznlib --fixed-fps 60 --quit-after 240 res://tools/go
 
 探针使用 Godot 4.5.1 Mono，输出应含 `CombatMotion PASS`。验证后重新构建不含探针的 cznlib 用于打包。诊断环境变量为 `CZNLIB_WARMUP`、`CZNLIB_SPINE_BATCH`、`CZNLIB_BENCHMARK`，默认依次为开、开、关。
 
-## 2027-01-01 验证记录
+## 2027-01-01 验证记录 · 1.2.0
+
+配套提交为 cznlib `b102087`、友纪 `8dfc619`，DevEco 性能矩阵初版为 `df56ab6b`。本轮补核了三个间接采样入口和元数据冲突。136 项库测试通过，两角色 TestTheSpire 工程编译成功，友纪保留 17 条原有警告。六个 Python 工具自测通过，友纪新 PCK 的 13 个皮肤路径可解析，故意缺失路径的测试按预期非零退出。
+
+Godot 4.5.1 Mono 挂载两角色新包，验证四个 UG/UX 舞台的首帧、启动和中断恢复。以 `step_player_move_f.tscn` 的 `eff_f` 验证原生 Spine 重借、播放两次和解绑。无头探针通过，最后三轮 OpenGL 渲染各有六个通过标记，未再报告泄漏。较早一次运行中的单个 `RefCounted` 退出警告尚未确认来源。仅使用替身节点，没有覆盖游戏内命中结算、联机、完整演出和帧耗时。
+
+在 `tmp/czn-phase2` 可查看 `probe.log`、`gpu-13.log` 至 `gpu-15.log`、截图、`matrix/plan.csv` 和 `package.log`。`cznlib-120.zip` 的 11 个文件逐个核对 SHA-256，正式 DLL 不含探针。包内不含 RitsuLib。没有覆盖游戏目录。
+
+## 2027-01-01 早期验证记录
 
 cznlib 单测 125 项通过，Godot 无头探针通过。三个正式项目和两个角色测试工程编译成功。三个 PCK 已分别导出并在同一 Godot 进程中挂载，凛与千鹤的 13 个必需路径均可解析。尚未启动游戏或执行游戏内 TestTheSpire 套件，实机验收项保持未勾选。
 

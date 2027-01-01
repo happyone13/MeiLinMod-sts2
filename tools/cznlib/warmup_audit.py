@@ -36,8 +36,7 @@ KEY_FILES = {
     "WarmupGate.cs": "cznlib blocked/combat-quiet/idle window rules",
     "WarmupActivity.cs": "cznlib save/load/combat activity counter",
     "CznRuntime.cs": "cznlib scene cache and VFX pool",
-    "MeiLinBudgetedScenePrewarmer.cs": "MeiLinMod budgeted threaded prewarmer",
-    "YukiBudgetedScenePrewarmer.cs": "YukiMod budgeted threaded prewarmer",
+    "CznScenePrewarmer.cs": "cznlib shared budgeted threaded scene and texture requests",
     "MeiLinBattleVfxPrewarmer.cs": "MeiLinMod per-combat deep prewarm",
     "YukiBattleVfxPrewarmer.cs": "YukiMod per-combat deep prewarm (non-custom-runtime skin)",
     "MeiLinModEntry.cs": "MeiLinMod character-effects preload entry",
@@ -90,6 +89,8 @@ STATE_TOKENS = [
 
 def iter_cs(workspace: Path, repo: str):
     base = workspace / repo
+    if repo == "YukiMod" and (base / "MainFile.cs").is_file():
+        yield base / "MainFile.cs", "MainFile.cs"
     for code_dir in CODE_DIRS.get(repo, []):
         root = base / code_dir
         if not root.is_dir():

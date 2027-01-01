@@ -39,16 +39,18 @@ python tools/cznlib/benchmark_matrix.py aggregate `
 - `plan.csv` / `plan.json`：96 个计划格、预期 session、采样入口与未验证标记、待填的 `device/quality/game_build`
 - `summary.csv` / `summary.json` / `summary.md` / `aggregate_meta.json`：每组原始值、有效次数、缺测原因、组内中位数（汇总结果）
 
-## 各皮肤采样入口与合批条件核对（仅依据 `MeiLinMod-sts2` 内文档）
+## 采样入口与合批条件
 
-| 角色 | 采样入口 | 采样状态 | 合批状态 |
-| --- | --- | --- | --- |
-| 梅玲 meilin | `MeiLinUgPresentation` / `MeiLinUxPresentation`；仅记录到手动 `CznDebug.DumpResourceSnapshot` | `unverified`：M 文档未记录 `CznBenchmarkRuntime.BeginCinematic` 调用 | `condition_unverified`：未记录梅玲专属 Spine 合批命中条件 |
-| 友纪 yuki | `CznBenchmarkRuntime.BeginCinematic`（`YukiUgPresentation` / `YukiUxPresentation`） | `wired` | `condition_unverified`：仅记录全局开关与自定义运行时，未记录逐动画命中条件 |
-| 凛 lin | `YukiSkinRegistry` 自定义运行时（`LinCloseCombatMotion` / 凛演出） | `unverified`：未记录 `BeginCinematic` 调用 | `condition_unverified` |
-| 千鹤 chizuru | `YukiSkinRegistry` 自定义运行时（`ChizuruAnimationCoordinator` / `UxTimeline`） | `unverified`：未记录 `BeginCinematic` 调用 | `condition_unverified` |
+| 角色 | UG / UX 首次演出采样 | 连击窗口 |
+| --- | --- | --- |
+| 梅玲 | `MeiLinPresentation.BeginCinematic` 取得 `CznActionLease(Cinematic)` 时自动采样 | `MeiLinAttackMovementController` |
+| 友纪 | `YukiUgPresentation` 和 `YukiUxPresentation` 调用 `BeginCinematic` | `YukiMeleeTeleportAttackPatch` |
+| 凛 | 在友纪入口开启采样后分派到 `LinUgAttack` 或 `LinUxAttack` | `LinCloseCombatMotion` |
+| 千鹤 | 在友纪入口开启采样后分派到 `ChizuruSkin.PlayCardUgAsync` 或 `PlayCardUxAsync` | `ChizuruAnimationCoordinator` |
 
-未接入或无法在文档中确认的皮肤在计划与汇总中保留计划格但标记 `planned_*_unverified` / `sampling_status:*` / `spine_batch_status:condition_unverified`，不假定收益。A4 未读取外部仓库或游戏源码，实机采集前需在目标版本复核这些标记。
+`wired` 表示代码已接线。采样窗口覆盖皮肤回调，可能包括冷却或瞬间模式跳过演出的情况。只录入实际播出的首次演出，采集前开启 `CznBenchmark.Enabled`，同一观察点调用 `CznDebug.DumpResourceSnapshot()`。独立冷启动各用唯一 session。同一 session 多个 run_id 或元数据与快照冲突时按无效处理。
+
+`CZNLIB_WARMUP`、`CZNLIB_SPINE_BATCH` 和 `CZNLIB_BENCHMARK` 接受 `on/off`。旧开关仍有优先权，`CZN_DISABLE_WARMUP=1` 关闭公共预热，`CZN_DISABLE_SPINE_BATCH=1` 关闭合批，另需核对 `DAHLIA_DISABLE_SPINE_BATCH`。合批需要显式进入 `CznSpineBatcher` 的升级路径，原生 `SpineSprite` 带自定义脚本、依赖骨槽节点或加载失败时可能跳过。梅玲的本地池、友纪 `AcquireNativeVfx` 和两个自定义皮肤没有直接申请升级。四套均保留 `condition_unverified`，记录 `cznlib.spine_batch` 的 `upgraded/skipped/failed` 增量，并隔离其他 Mod 进行归因。仅切换开关无法证明合批命中。
 
 ## 汇总规则
 

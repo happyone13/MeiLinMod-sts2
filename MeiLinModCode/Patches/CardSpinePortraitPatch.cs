@@ -1,3 +1,4 @@
+using cznlib.Warmup;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Collections.Generic;
@@ -313,7 +314,7 @@ public static class CardSpinePortraitPatch
         if (SceneCache.TryGetValue(scenePath, out PackedScene? scene))
             return scene;
 
-        if (MeiLinBudgetedScenePrewarmer.TryTakeLoadedImmediate(scenePath, out PackedScene? threadedScene) && threadedScene != null)
+        if (CznScenePrewarmer.TryTakeLoadedImmediate(scenePath, out PackedScene? threadedScene) && threadedScene != null)
         {
             SceneCache[scenePath] = threadedScene;
             return threadedScene;

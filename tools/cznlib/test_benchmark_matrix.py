@@ -77,8 +77,7 @@ def main() -> int:
               == {(w, b) for w in ("on", "off") for b in ("on", "off")})
         check("plan cold starts", {row["cold_start"] for row in plan} == {"1", "2", "3"})
         check("plan yuki sampling wired", all(row["sampling_status"] == "wired" for row in plan if row["character"] == "yuki"))
-        check("plan unverified skins marked", all(row["sampling_status"] == "unverified"
-                                                  for row in plan if row["character"] != "yuki"))
+        check("all cinematic dispatch paths wired", all(row["sampling_status"] == "wired" for row in plan))
         check("plan spine batch condition unverified marked",
               all(row["spine_batch_status"] == "condition_unverified" for row in plan))
         check("plan status marks unverified", all(row["plan_status"] != "planned" for row in plan))
@@ -195,6 +194,12 @@ def main() -> int:
         check("run context conflict rejected", all(row["valid_runs"] == "0" for row in summary if int(row["snapshots_seen"]) > 0)
               and any("run_context_conflict" in row["missing_reasons"] for row in summary))
 
+        summary, _ = bm.aggregate_rows([base_row(run_id="run1"), base_row(run_id="run2")])
+        check("one session cannot produce multiple cold starts", all(row["valid_runs"] == "0" for row in summary)
+              and any("session_run_conflict" in row["missing_reasons"] for row in summary))
+        parsed = bm.parse_row(base_row(), {"character": "lin", "warmup": "true"})
+        check("metadata cannot override conflicting snapshot", parsed["reasons"] == ["metadata_conflict:character"])
+
         # 7. CLI aggregate on a real converter sample (sample_real_snapshot.log + metadata).
         samples = TOOL_DIR / "samples"
         conv_out = out_dir / "sample_real_snapshot.csv"
@@ -233,7 +238,7 @@ def main() -> int:
         check("CLI sample repeated snapshots one run", group[0]["valid_runs"] == "1"
               and group[0]["snapshots_seen"] == "2" and group[0]["snapshots_ignored"] == "1")
         check("CLI sample second snapshot did not become cold start 2", group[0]["missing_cold_starts"] == "2")
-        check("CLI sample capability marked unverified", "sampling_status:unverified" in group[0]["capability_notes"])
+        check("CLI sample batch hit remains unverified", "spine_batch_status:condition_unverified" in group[0]["capability_notes"])
         check("CLI sample combo p99 vs all frames distinct",
               group[0]["combo_p99_cross_run_median_ms"] == "38.25" and group[0]["all_frames_p99_ms"] == "")
         summary_md = (agg_out / "summary.md").read_text(encoding="utf-8")
