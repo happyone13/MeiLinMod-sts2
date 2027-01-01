@@ -1,4 +1,7 @@
 using cznlib.Skins;
+using cznlib.Presentation;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
 using MeiLinMod.MeiLinModCode.Mechanics.CardHoldOverlay;
 using MeiLinMod.MeiLinModCode.Mechanics.Settings;
 using MeiLinMod.MeiLinModCode.Encounters;
@@ -15,6 +18,8 @@ namespace MeiLinMod.MeiLinModCode.Migration;
 internal static class MeiLinRitsuMigration
 {
     private const string SettingsPageId = "meilin-settings";
+    private const string CharacterId = "MEILINMOD_MEI_LIN_MOD";
+    private static IDisposable? _feedback;
 
     public static void Initialize()
     {
@@ -24,6 +29,21 @@ internal static class MeiLinRitsuMigration
         MeiLinRitsuContentRegistration.Register(assembly);
         RegisterSettingsPage();
         RegisterAppearance();
+        try
+        {
+            _feedback ??= CznNativeFeedback.RegisterCharacter(CharacterId, Character.MeiLinMod.CombatScenePath,
+                new()
+                {
+                    ProviderId = "MeiLinMod/meilin",
+                    IsEnabled = () => MeiLinSharedSettings.CombatEffectsEnabled &&
+                        SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant,
+                    ReplaceHeal = true, ReplaceBlock = true, ReplacePowers = true
+                });
+        }
+        catch (Exception ex)
+        {
+            MainFile.Logger.Warn($"[MeiLin] Keeping native combat feedback: {ex}");
+        }
         RegisterOptionalPatchers();
         RitsuLibFramework.SubscribeLifecycle<CardPlayingEvent>(MeiLinAttackMovementController.OnCardPlaying);
         RitsuLibFramework.SubscribeLifecycle<AttackStartingEvent>(MeiLinAttackMovementController.OnAttackStarting);
@@ -35,7 +55,7 @@ internal static class MeiLinRitsuMigration
     {
         CznSkins.Register(new CznSkinProvider
         {
-            CharacterId = "MEILINMOD_MEI_LIN_MOD",
+            CharacterId = CharacterId,
             ModId = MainFile.ModId,
             DisplayName = "梅玲",
             SettingsPageId = SettingsPageId,
@@ -44,7 +64,7 @@ internal static class MeiLinRitsuMigration
                 PortraitPath: "res://MeiLinMod/spine/idle/idle.tres")
             {
                 CznCharacterId = "1027",
-                RequiredPaths = ["res://MeiLinMod/scenes/meilin_character.tscn", "res://MeiLinMod/scenes/meilin_bg.tscn"]
+                RequiredPaths = [Character.MeiLinMod.CombatScenePath, "res://MeiLinMod/scenes/meilin_bg.tscn"]
             }]
         });
     }

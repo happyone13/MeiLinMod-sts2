@@ -22,6 +22,16 @@ public sealed class CardVisualOwnershipTests : CombatTestSuite
         battle.Player<Character>().AddEnemy<BigDummy>().WithSeed("meilin-card-ownership");
 
     [Fact]
+    public async Task Combat_feedback_matches_only_the_meilin_battle_scene()
+    {
+        await Play(await AddToHand<DefendMeilin>());
+        Assert.True(cznlib.Presentation.CznCharacterPatches.IsActive("MeiLinMod/meilin", Player.Character),
+            $"{Player.Character.Id.Entry} {((Character)Player.Character).CustomVisualsPath}");
+        Assert.False(cznlib.Presentation.CznCharacterPatches.IsActive("YukiMod/yuki", Player.Character));
+        Assert.True(Player.Creature.Block > 0);
+    }
+
+    [Fact]
     public async Task All_registered_models_have_card_local_art_and_known_dynamic_scenes()
     {
         await Play(await AddToHand<DefendMeilin>());

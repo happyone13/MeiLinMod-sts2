@@ -146,7 +146,8 @@ public sealed class OptionalCombatAnimationPatchTests : CombatTestSuite
         Assert.Contains("generation == Volatile.Read(ref _generation)", source);
         Assert.Contains("MeiLinModConfig.UseCombatEffects", source);
         Assert.Contains("WarmAlpha = 0.001f", source);
-        Assert.Contains("MeiLinAttackMovementController.GetPreloadScenePaths()", source);
+        Assert.Contains("MeiLinCommandVfxCoordinator.GetBattleWarmScenePaths()", source);
+        Assert.DoesNotContain("MeiLinAttackMovementController.GetPreloadScenePaths()", source);
     }
 
     private async Task InitializeBattle()

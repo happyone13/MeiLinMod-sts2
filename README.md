@@ -8,9 +8,9 @@
 - Godot 4.5.1 Mono
 - .NET 9
 - STS2.RitsuLib 0.6.26
-- cznlib 1.6.1
+- cznlib 1.6.2
 
-MeiLinMod 不依赖 BaseLib。攻击位移、连续攻击衔接、命中等待、卡牌外观和梅玲皮肤选择使用 cznlib 的共享 API。卡牌结算、VFX 时序、音频和角色专属时间轴仍由 MeiLinMod 控制。
+MeiLinMod 不依赖 BaseLib。攻击位移、连续攻击衔接、命中等待、四段烟尘和脚步音、治疗、格挡、新增原版状态、卡牌外观和梅玲皮肤选择使用 cznlib 的共享 API。卡牌结算、出手时机、语音和角色专属时间轴仍由 MeiLinMod 控制。
 
 ## 构建和导出
 
@@ -27,6 +27,8 @@ dotnet msbuild tests\MeiLinMod.Tests\MeiLinMod.Tests.csproj -restore -t:RunSts2T
   -p:IsInnerGodotExport=true
 ```
 
-当前回归结果为梅玲 `87` 项中 `86` 项通过、`1` 项跳过，友纪 `53/53` 通过，cznlib 单元测试 `200/200` 通过。编译成功不能替代 TestTheSpire、PCK 内容检查或游戏内验证。
+同载回归需要先在测试目录安装友纪 v0.3.2 及以上版本，再给 `RunSts2Tests` 加上 `-p:MeiLinTestWithYuki=true`。测试清单会显式依赖友纪，确保两角色先于测试入口加载。默认单角色模式会跳过同载用例。
+
+本轮梅玲同载 `88/88`、友纪 `54/54`、cznlib 单元测试 `201/201` 通过。实机待查项目见[接入清单](docs/CZNLIB_FULL_INTEGRATION.md)。
 
 `build_testthespire_113.ps1` 和 `skills/sts2-migrate-to-113` 只服务于历史版本迁移复查。

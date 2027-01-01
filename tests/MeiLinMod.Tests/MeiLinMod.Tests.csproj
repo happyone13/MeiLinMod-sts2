@@ -18,7 +18,8 @@
     <Sts2TestTheSpireMinVersion>0.1.2</Sts2TestTheSpireMinVersion>
     <Sts2XunitAssertMinVersion>3.2.2</Sts2XunitAssertMinVersion>
     <TestTheSpireAssemblyPath Condition="'$(TestTheSpireAssemblyPath)' == '' and Exists('$(MSBuildProjectDirectory)/../../tmp/testthespire-115/bin/Debug/net9.0/TestTheSpire.dll')">$(MSBuildProjectDirectory)/../../tmp/testthespire-115/bin/Debug/net9.0/TestTheSpire.dll</TestTheSpireAssemblyPath>
-    <Sts2TestDisabledModIds>BaseLib;Fei;GoldTransferMod;KalipeiMod;KaylaMod;YukiMod;YukiMod.Tests;StS2_MeiLinTexturePack;arabella</Sts2TestDisabledModIds>
+    <Sts2TestDisabledModIds>BaseLib;Fei;GoldTransferMod;KalipeiMod;KaylaMod;YukiMod.Tests;StS2_MeiLinTexturePack;arabella</Sts2TestDisabledModIds>
+    <Sts2TestDisabledModIds Condition="'$(MeiLinTestWithYuki)' != 'true'">$(Sts2TestDisabledModIds);YukiMod</Sts2TestDisabledModIds>
     <Sts2TestXdgDataHome Condition="'$(Sts2TestXdgDataHome)' == ''">$(MSBuildProjectDirectory)/../../tmp/sts2-combat-tests/$(Sts2TestModId)</Sts2TestXdgDataHome>
     <Sts2TestTempDir Condition="'$(Sts2TestTempDir)' == ''">$(MSBuildProjectDirectory)/../../tmp/sts2-combat-tests/$(Sts2TestModId)/temp</Sts2TestTempDir>
     <Sts2TestEnvironmentVariables Condition="'$(Sts2TestEnvironmentVariables)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">APPDATA=$(Sts2TestXdgDataHome);XDG_DATA_HOME=$(Sts2TestXdgDataHome);TEMP=$(Sts2TestTempDir);TMP=$(Sts2TestTempDir)</Sts2TestEnvironmentVariables>
@@ -107,6 +108,8 @@
       <_MeiLinSts2TestManifestLine Include="  &quot;dependencies&quot;: [" />
       <_MeiLinSts2TestManifestLine Include="    { &quot;id&quot;: &quot;$(TestTheSpireModId)&quot;, &quot;min_version&quot;: &quot;$(Sts2TestTheSpireMinVersion)&quot; }," Condition="'$(Sts2MainModId)' != ''" />
       <_MeiLinSts2TestManifestLine Include="    { &quot;id&quot;: &quot;$(TestTheSpireModId)&quot;, &quot;min_version&quot;: &quot;$(Sts2TestTheSpireMinVersion)&quot; }" Condition="'$(Sts2MainModId)' == ''" />
+      <!-- Load both role assemblies before the test initializer switches the game into TestMode. -->
+      <_MeiLinSts2TestManifestLine Include="    { &quot;id&quot;: &quot;YukiMod&quot;, &quot;min_version&quot;: &quot;v0.3.2&quot; }," Condition="'$(MeiLinTestWithYuki)' == 'true' and '$(Sts2MainModId)' != ''" />
       <_MeiLinSts2TestManifestLine Include="    { &quot;id&quot;: &quot;$(Sts2MainModId)&quot;, &quot;min_version&quot;: &quot;$(Sts2TestMainModMinVersion)&quot; }" Condition="'$(Sts2MainModId)' != ''" />
       <_MeiLinSts2TestManifestLine Include="  ]," />
       <_MeiLinSts2TestManifestLine Include="  &quot;min_game_version&quot;: &quot;$(Sts2TestMinGameVersion)&quot;," />

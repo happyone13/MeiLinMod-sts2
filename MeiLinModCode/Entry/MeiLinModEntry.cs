@@ -43,6 +43,7 @@ public partial class MainFile : Node
         if (!MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseCombatEffects)
             return;
 
+        cznlib.Presentation.CznPresentation.PrewarmDashSteps();
         if (MeiLinSharedSettings.UltimateCinematicsEnabled)
         {
             CznRuntime.PrewarmRunScene(MeiLinUgPresentation.ScenePath);
@@ -50,7 +51,6 @@ public partial class MainFile : Node
         }
 
         foreach (var path in MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths()
-                     .Concat(MeiLinAttackMovementController.GetPreloadScenePaths())
                      .Concat(MeiLinStanceVfxController.GetPreloadScenePaths())
                      .Distinct(StringComparer.Ordinal))
             CznRuntime.PrewarmRunScene(path);

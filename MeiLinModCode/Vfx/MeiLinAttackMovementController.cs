@@ -15,6 +15,7 @@ using MeiLinMod.MeiLinModCode.Config;
 using MeiLinMod.MeiLinModCode.Mechanics.CardHoldOverlay;
 using STS2RitsuLib;
 using cznlib.CombatMotion;
+using cznlib.Presentation;
 using cznlib.Runtime;
 
 namespace MeiLinMod.MeiLinModCode.Vfx;
@@ -209,7 +210,7 @@ public static class MeiLinAttackMovementController
 
         var model = GetModelRoot(casterNode);
         var origin = session.HasOrigin ? session.OriginGlobalPosition : model.GlobalPosition;
-        PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "leave_target");
+        PlayMovementEffect(GetCreatureFootAnchor(casterNode), CznCue.DashTargetMove);
         CancelActiveTween(session);
         RestoreAlpha(model, session);
         RestoreLayer(casterNode, session);
@@ -217,11 +218,12 @@ public static class MeiLinAttackMovementController
         ResetSession(session);
 
         model.GlobalPosition = origin;
-        PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_origin");
+        PlayMovementEffect(GetCreatureFootAnchor(casterNode), CznCue.DashPlayerArrive);
         if (previous != null)
             MeiLinCommandVfxCoordinator.QueueAttackEndToIdle(caster, previous);
     }
 
+    // Kept for external callers using the UG ending layers. Ordinary steps use CznPresentation.
     public static IEnumerable<string> GetPreloadScenePaths()
     {
         yield return MovementEffectFrontScenePath;
@@ -317,7 +319,7 @@ public static class MeiLinAttackMovementController
         MainFile.Logger.Info($"[MeiLinMove] Dash to target. origin={session.OriginGlobalPosition}, targetFoot={targetFoot}, planned={planned}, chainedTargetSwitch={wasAlreadyOut}, pace={pace:0.##}");
         if (!wasAlreadyOut)
             TryPlayDashReadyAnimation(casterNode);
-        PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "leave_origin");
+        PlayMovementEffect(GetCreatureFootAnchor(casterNode), CznCue.DashPlayerMove);
         RaiseAboveEnemies(casterNode, targetNode, session);
 
         var arrived = await RunMotionTweenAsync(
@@ -333,7 +335,7 @@ public static class MeiLinAttackMovementController
             return;
 
         model.GlobalPosition = planned;
-        PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_target");
+        PlayMovementEffect(GetCreatureFootAnchor(casterNode), CznCue.DashTargetArrive);
         StartPositionLock(caster, version, planned, PositionLockSeconds * pace);
     }
 
@@ -469,7 +471,7 @@ public static class MeiLinAttackMovementController
 
             var endCommand = interruptedCommandName ?? session.LastSwing;
             session.Returning = true;
-            PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "leave_target");
+            PlayMovementEffect(GetCreatureFootAnchor(casterNode), CznCue.DashTargetMove);
             MainFile.Logger.Info($"[MeiLinMove] Teleport return to origin. origin={origin}");
 
             CancelActiveTween(session);
@@ -478,7 +480,7 @@ public static class MeiLinAttackMovementController
             ResetSession(session);
 
             model.GlobalPosition = origin;
-            PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_origin");
+            PlayMovementEffect(GetCreatureFootAnchor(casterNode), CznCue.DashPlayerArrive);
 
             if (!string.IsNullOrWhiteSpace(endCommand))
                 MeiLinCommandVfxCoordinator.QueueAttackEndToIdle(caster, endCommand);
@@ -614,7 +616,7 @@ public static class MeiLinAttackMovementController
                GodotObject.IsInstanceValid(targetNode);
     }
 
-    private static void PlayMovementEffectPair(NCreature casterNode, Vector2 footGlobalPosition, string phase)
+    private static void PlayMovementEffect(Vector2 footGlobalPosition, CznCue phase)
     {
         if (!MeiLinModConfig.UseCombatEffects || footGlobalPosition == Vector2.Zero)
             return;
@@ -626,18 +628,8 @@ public static class MeiLinAttackMovementController
             if (parent == null || !GodotObject.IsInstanceValid(parent))
                 return;
 
-            MeiLinVfxHelper.PlayComposite(
-                MovementEffectBackScenePath,
-                parent,
-                footGlobalPosition,
-                uniformScale: MovementEffectScale);
-            MeiLinVfxHelper.PlayComposite(
-                MovementEffectFrontScenePath,
-                parent,
-                footGlobalPosition,
-                uniformScale: MovementEffectScale);
-
-            MainFile.Logger.Info($"[MeiLinMove] Play movement VFX. phase={phase}, foot={footGlobalPosition}");
+            CznPresentation.TryPlayDashStepAt(phase, parent, footGlobalPosition, out _,
+                new() { Scale = MovementEffectScale, Volume = 0.5f });
         }
         catch (Exception ex)
         {

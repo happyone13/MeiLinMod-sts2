@@ -47,7 +47,8 @@ public class MeiLinMod : ModCharacterTemplate<MeiLinModCardPool, MeiLinModRelicP
     public override string CustomMapMarkerPath => "map_marker_meilin_name.png".CharacterUiPath();
     public override Color EnergyLabelOutlineColor => Color.Color8(255, 100, 100);
     public override string CustomIconPath => "res://MeiLinMod/scenes/meilin_icon.tscn";
-    public override string? CustomVisualsPath => "res://MeiLinMod/scenes/meilin_character.tscn";
+    internal const string CombatScenePath = "res://MeiLinMod/scenes/meilin_character.tscn";
+    public override string? CustomVisualsPath => CombatScenePath;
     public override string CustomRestSiteAnimPath => "res://MeiLinMod/scenes/meilin_character_camp.tscn";
     public override string CustomMerchantAnimPath => "res://MeiLinMod/scenes/merchant/characters/meilinmod_merchant.tscn";
     public override string? CustomCharacterSelectBgPath => "res://MeiLinMod/scenes/meilin_bg.tscn";

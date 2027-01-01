@@ -39,7 +39,6 @@ public static class MeiLinBattleVfxPrewarmer
 
             MeiLinUxPresentation.PrefetchOpening(room);
             string[] scenePaths = MeiLinCommandVfxCoordinator.GetBattleWarmScenePaths()
-                .Concat(MeiLinAttackMovementController.GetPreloadScenePaths())
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();

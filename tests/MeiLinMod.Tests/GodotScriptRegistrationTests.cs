@@ -85,10 +85,10 @@ public sealed class GodotScriptRegistrationTests : CombatTestSuite
             "MeiLinSharedSettings.EnsureSettingsLoaded();",
             "internal static void PreloadCharacterEffects()",
             "CznCardSkinRegistry.PrewarmCardPortraits(ModId)",
+            "CznPresentation.PrewarmDashSteps()",
             "CznRuntime.PrewarmRunScene(MeiLinUgPresentation.ScenePath)",
             "CznRuntime.PrewarmRunScene(MeiLinUxPresentation.ScenePath)",
             "MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths()",
-            "MeiLinAttackMovementController.GetPreloadScenePaths()",
             "MeiLinStanceVfxController.GetPreloadScenePaths()",
             "CznRuntime.PrewarmRunScene(path)");
 
