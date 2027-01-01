@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using HarmonyLib;
+using cznlib.Presentation;
+using cznlib.Timeline;
 using Godot;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -32,11 +33,8 @@ public static class MeiLinCommandVfxCoordinator
     private const string AttackEffectMarkerName = "MeiLinAttackEff";
     private const string FootEffectMarkerName = "MeiLinFootEff";
     private const float TargetGlowLeadSeconds = 0.12f;
-    private const float CameraShakeDelaySeconds = 0.04f;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private static MeiLinCommandVfxConfig? _cachedConfig;
-    private static bool _hitFxMethodResolved;
-    private static System.Reflection.MethodInfo? _hitFxMethod;
 
     public static Node2D? PlayCommandEffects(
         string commandName,
@@ -382,7 +380,9 @@ public static class MeiLinCommandVfxCoordinator
             : MathF.Min(rawHitWait, 0.075f) * pace;
 
         PlayCommandEffects(commandName, caster, target, options);
-        ScheduleCombatFeedback(room, command, target, hitWait, allowHitstop: queueEndAnimation);
+        if (MeiLinModConfig.UseCombatEffects && target != null && IsAttackCommand(command))
+            StartAfter(room, MathF.Max(0f, hitWait - TargetGlowLeadSeconds),
+                () => PlayTargetAnticipationGlow(room, command, target));
 
         MainFile.Logger.Info($"[MeiLinVfx] Segment wait. command={commandName}, hitWait={hitWait:0.###}, originalWait={waitTime:0.###}, queueEnd={queueEndAnimation}, pace={pace:0.##}");
 
@@ -531,8 +531,15 @@ public static class MeiLinCommandVfxCoordinator
             : MeiLinVfxHelper.PlayComposite(effect.ScenePath, root, anchor.Value + offset,
                 uniformScale: uniformScale, zIndex: ResolveZIndex(effect));
 
-        if (instance == null)
+        if (instance == null || instance.IsQueuedForDeletion() || instance.GetParent() != root)
             return;
+
+        // Only the real, immediate target burst owns the upcoming damage batch. A foot glow
+        // or an effect delayed into another segment must never silence the game's hit.
+        if (reuseInRoom && instance.IsVisibleInTree() && effect.DelayMs == 0 && effect.Type == "TARGET" && target != null &&
+            effect.FileName is "common_hit_eff" or "meirin_attack_play_target" &&
+            CznAttackContext.Current is { } attack && ReferenceEquals(attack.Attacker, caster))
+            attack.ConfirmImpact(target);
 
         if (Math.Abs(effect.Rotation) > 0.001f)
             instance.RotationDegrees += effect.Rotation;
@@ -809,20 +816,19 @@ public static class MeiLinCommandVfxCoordinator
         return scale * ResolveModelScale(effect);
     }
 
-    private static void ScheduleCombatFeedback(
-        NCombatRoom room,
-        MeiLinCommandVfxCommand command,
-        Creature? target,
-        float hitDelaySeconds,
-        bool allowHitstop = true)
+    internal static bool OnImpact(CznHitContext hit, Creature receiver)
     {
-        if (target == null || !IsAttackCommand(command))
-            return;
-
-        var anticipationDelay = MathF.Max(0f, hitDelaySeconds - TargetGlowLeadSeconds);
-        var hitDelay = MathF.Max(0f, hitDelaySeconds);
-        StartAfter(room, anticipationDelay, () => PlayTargetAnticipationGlow(room, command, target));
-        StartAfter(room, hitDelay, () => TriggerTargetHitFeedback(room, target, allowHitstop));
+        if (!hit.Attack.HasConfirmedImpact) return true;
+        if (NCombatRoom.Instance is not { } room || room.GetCreatureNode(receiver) is not { } target)
+            return false;
+        _ = MeiLinTimelineCameraShake.PlayAsync(room);
+        if (hit.HitIndex + 1 >= hit.TotalHitCount && SaveManager.Instance.PrefsSave.FastMode == FastModeType.Normal)
+        {
+            // Keep the hit pause local to the two skeletons. Other players and timers keep running.
+            CznHitstop.Apply(room.GetCreatureNode(hit.Attack.Attacker), 0.044f, 0.5f);
+            CznHitstop.Apply(target, 0.044f, 0.5f);
+        }
+        return true;
     }
 
     private static bool IsAttackCommand(MeiLinCommandVfxCommand command)
@@ -848,43 +854,6 @@ public static class MeiLinCommandVfxCoordinator
         room.CombatVfxContainer.AddChild(root);
         PlayEffect(root, room, glowCopy, target, target, new MeiLinCommandVfxPlaybackOptions(), reuseInRoom: true);
         AutoFreeAfter(root, 1.2f);
-    }
-
-    private static void TriggerTargetHitFeedback(NCombatRoom room, Creature target, bool allowHitstop = true)
-    {
-        TryTriggerTargetHitFx(target);
-
-        var tree = room.GetTree();
-        if (allowHitstop && tree != null)
-            _ = MeiLinTimelineHitstop.PlayAsync(tree);
-
-        StartAfter(room, CameraShakeDelaySeconds, () =>
-        {
-            if (GodotObject.IsInstanceValid(room))
-                _ = MeiLinTimelineCameraShake.PlayAsync(room);
-        });
-    }
-
-    private static void TryTriggerTargetHitFx(Creature target)
-    {
-        try
-        {
-            if (!_hitFxMethodResolved)
-            {
-                _hitFxMethodResolved = true;
-                _hitFxMethod =
-                    AccessTools.Method(typeof(CreatureCmd), "TriggerHitFx", [typeof(Creature)]) ??
-                    AccessTools.Method(typeof(CreatureCmd), "TriggerHitVfx", [typeof(Creature)]) ??
-                    AccessTools.Method(typeof(CreatureCmd), "TriggerHurtFx", [typeof(Creature)]) ??
-                    AccessTools.Method(typeof(CreatureCmd), "TriggerHurtVfx", [typeof(Creature)]);
-            }
-
-            _hitFxMethod?.Invoke(null, [target]);
-        }
-        catch (Exception ex)
-        {
-            MainFile.Logger.Info($"[MeiLinVfx] Trigger target hit fx failed. ex={ex.GetType().Name}: {ex.Message}");
-        }
     }
 
     private static Vector2 GetContainerOrigin(NCombatRoom room)

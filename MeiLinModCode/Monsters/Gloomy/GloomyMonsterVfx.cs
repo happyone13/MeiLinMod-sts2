@@ -47,11 +47,12 @@ internal static class GloomyMonsterVfx
 
     public static async Task ShakeAfter(float delaySeconds)
     {
+        var room = NCombatRoom.Instance;
+        if (room == null) return;
         if (delaySeconds > 0f)
             await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
 
-        var room = NCombatRoom.Instance;
-        if (room != null && GodotObject.IsInstanceValid(room))
+        if (GodotObject.IsInstanceValid(room) && NCombatRoom.Instance == room)
             await MeiLinTimelineCameraShake.PlayAsync(room);
     }
 }

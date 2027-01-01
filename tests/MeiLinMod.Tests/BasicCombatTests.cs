@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Combat.History;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Nodes.Vfx;
 using MegaCrit.Sts2.Core.ValueProps;
 using MeiLinCharacter = MeiLinMod.MeiLinModCode.Character.MeiLinMod;
 using MeiLinMod.MeiLinModCode.Cards;
@@ -23,6 +24,26 @@ public sealed class BasicCombatTests : CombatTestSuite
             .Player<MeiLinCharacter>()
             .AddEnemy<BigDummy>()
             .WithSeed("meilinmod-basic-smoke");
+    }
+
+    [Fact]
+    public async Task Native_attack_feedback_is_installed_once_and_waits_for_a_confirmed_impact()
+    {
+        await Play(await AddToHand<StrikeMeilin>(), EnemyAt(0));
+        var number = AccessTools.Method(typeof(NDamageNumVfx), nameof(NDamageNumVfx.Create),
+            [typeof(Creature), typeof(DamageResult)]);
+        Assert.Single(Harmony.GetPatchInfo(number)!.Postfixes, p => p.owner == "cznlib.damage_numbers");
+        var spark = AccessTools.Method(typeof(NHitSparkVfx), "Create", [typeof(Creature), typeof(bool)]);
+        Assert.Single(Harmony.GetPatchInfo(spark)!.Prefixes, p => p.owner == "cznlib.native_vfx");
+        var profiles = (IReadOnlyDictionary<string, CznFeedbackProfile>)
+            AccessTools.Field(typeof(CznNativeFeedback), "Profiles").GetValue(null)!;
+        var profile = profiles["MeiLinMod/meilin"];
+        Assert.True(profile.CinematicDamageNumbers);
+        Assert.Null(profile.DamageNumberLayer);
+        Assert.True(profile.SuppressNativeShake);
+        Assert.NotNull(profile.OnImpact);
+        Assert.Null(CznAttackContext.Current);
+        Assert.False(profile.CanReplace(null!));
     }
 
     [Fact]

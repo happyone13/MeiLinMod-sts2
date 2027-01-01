@@ -38,7 +38,12 @@ internal static class MeiLinRitsuMigration
                     IsEnabled = () => MeiLinSharedSettings.CombatEffectsEnabled &&
                         SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant,
                     ReplaceHeal = true, ReplaceBlock = true, ReplacePowers = true,
-                    DamageFeedback = CznDamageFeedback.All
+                    DamageFeedback = CznDamageFeedback.All,
+                    CinematicDamageNumbers = true,
+                    SuppressVfx = CznVfxMask.Hit | CznVfxMask.HitSpark,
+                    SuppressNativeShake = true,
+                    CanReplace = _ => CznAttackContext.Current?.HasConfirmedImpact == true,
+                    OnImpact = MeiLinCommandVfxCoordinator.OnImpact
                 });
         }
         catch (Exception ex)
