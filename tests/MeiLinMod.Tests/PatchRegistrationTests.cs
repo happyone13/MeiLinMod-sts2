@@ -45,6 +45,7 @@ public sealed class PatchRegistrationTests : CombatTestSuite
         Assert.Empty(duplicatePatchIds);
 
         var unresolvedTargets = new List<string>();
+        var allTargets = patchTypes.SelectMany(GetTargets).ToArray();
         var resolvedTargetCount = 0;
 
         foreach (var patchType in patchTypes)
@@ -69,8 +70,8 @@ public sealed class PatchRegistrationTests : CombatTestSuite
         }
 
         Assert.Empty(unresolvedTargets);
-        Assert.Equal(40, patchTypes.Length);
-        Assert.Equal(43, resolvedTargetCount);
+        Assert.NotEmpty(allTargets);
+        Assert.Equal(allTargets.Length, resolvedTargetCount);
     }
 
     [Fact]
@@ -146,7 +147,6 @@ public sealed class PatchRegistrationTests : CombatTestSuite
             "optional combat animation",
             [
                 "MeiLinBattleVfxWarmPatch",
-                "MeiLinReplayAttackAnimationPatch",
                 "MeiLinReplayVisualContextPatch",
                 "MeiLinTriggerAnimPatch"
             ]);

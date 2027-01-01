@@ -38,8 +38,7 @@ public sealed class MeiLinTriggerAnimPatch : IPatchMethod
         if (!isMeiLin)
             return true;
 
-        if (MeiLinReplayVisuals.ShouldSkip(creature) ||
-            SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
+        if (SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
         {
             __result = Task.CompletedTask;
             return false;
@@ -62,10 +61,14 @@ public sealed class MeiLinTriggerAnimPatch : IPatchMethod
         if (actionScope == null)
             return;
         var completed = false;
+        var superseded = false;
         try
         {
             await MeiLinAttackMovementController.MoveToTargetIfNeededAsync(caster, segment.Target);
             if (!actionScope.IsCurrent || caster.IsDead)
+                return;
+            superseded = !await MeiLinAttackMovementController.WaitForSwingAsync(caster, () => actionScope.IsCurrent);
+            if (superseded || !actionScope.IsCurrent || caster.IsDead)
                 return;
             actionScope.ProtectFor(TimeSpan.FromSeconds(
                 MeiLinCommandVfxCoordinator.GetSegmentProtectionSeconds(segment.Command)));
@@ -88,7 +91,7 @@ public sealed class MeiLinTriggerAnimPatch : IPatchMethod
         }
         finally
         {
-            if (actionScope.IsCurrent && caster.IsAlive)
+            if (!superseded && actionScope.IsCurrent && caster.IsAlive)
                 FinishMovement();
         }
 

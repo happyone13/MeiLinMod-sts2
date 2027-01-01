@@ -107,7 +107,7 @@ public sealed class ContentRegistrationTests : CombatTestSuite
     }
 
     [Fact]
-    public async Task Ritsu_content_registration_keeps_centralized_legacy_entry_and_pool_shape()
+    public async Task Ritsu_content_registration_keeps_centralized_public_entries_and_pool_shape()
     {
         var defend = await AddToHand<DefendMeilin>();
         await Play(defend);
@@ -122,7 +122,7 @@ public sealed class ContentRegistrationTests : CombatTestSuite
         Assert.Contains("ApplyLegacyPublicEntry(registry, typeof(Character.MeiLinMod));", registrationSource);
 
         Assert.Contains("typeof(MeiLinModCard).IsAssignableFrom(type)", registrationSource);
-        Assert.Contains("registry.RegisterCard(poolType, type, LegacyPublicEntry(type));", registrationSource);
+        Assert.Contains("registry.RegisterCard(poolType, type, ModelPublicEntryOptions.FromFullPublicEntry(key));", registrationSource);
         Assert.Contains("typeof(MeiLinModRelic).IsAssignableFrom(type)", registrationSource);
         Assert.Contains("registry.RegisterRelic(poolType, type, LegacyPublicEntry(type));", registrationSource);
         Assert.Contains("typeof(MeiLinModPotion).IsAssignableFrom(type)", registrationSource);

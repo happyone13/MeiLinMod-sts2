@@ -26,7 +26,10 @@ public static class MeiLinAttackMovementController
     private const float DashDurationSeconds = 0.15f;
     private const float DashFadeSeconds = 0.045f;
     private const float TravelAlphaMultiplier = 0.28f;
-    private const float ReturnPadSeconds = 0.06f;
+    // Give a new hand play time to claim the pose even if the action queue was empty at impact.
+    private const float ReturnPadSeconds = 0.18f;
+    private const float MultiHitCutSeconds = 0.12f;
+    private const float SingleHitCutSeconds = 0.50f;
     private const float AbandonedSegmentReturnPadSeconds = 0.18f;
     private const float MinimumFinalReturnHoldSeconds = 0.38f;
     private const float ChainDeferStepSeconds = 0.06f;
@@ -45,6 +48,8 @@ public static class MeiLinAttackMovementController
         public bool Returning;
         public bool PendingAttackRequested;
         public bool NextChainUsesSecondClip;
+        public string? LastSwing;
+        public float CutSeconds;
         public Creature? CurrentTarget;
         public Vector2 OriginGlobalPosition;
         public Vector2 AttackGlobalPosition;
@@ -166,11 +171,10 @@ public static class MeiLinAttackMovementController
         if (caster == null || !Sessions.TryGetValue(caster, out var session) || !session.Teleported)
             return;
 
-        // Cancel any pending return timer immediately so consecutive attacks chain smoothly.
+        // A played attack can fizzle without ever triggering an animation. Keep the bounded
+        // return waiter alive until MoveToTargetIfNeededAsync actually takes ownership.
         CznBenchmarkRuntime.MarkCombatAction();
         session.PendingAttackRequested = true;
-        session.Returning = false;
-        session.Chain.Begin();
         var pace = MathF.Max(0.2f, GetPaceMultiplier());
         StartPositionLock(caster, session.Version, session.AttackGlobalPosition, PositionLockSeconds * pace);
     }
@@ -209,10 +213,13 @@ public static class MeiLinAttackMovementController
         CancelActiveTween(session);
         RestoreAlpha(model, session);
         RestoreLayer(casterNode, session);
+        var previous = session.LastSwing;
         ResetSession(session);
 
         model.GlobalPosition = origin;
         PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_origin");
+        if (previous != null)
+            MeiLinCommandVfxCoordinator.QueueAttackEndToIdle(caster, previous);
     }
 
     public static IEnumerable<string> GetPreloadScenePaths()
@@ -330,6 +337,33 @@ public static class MeiLinAttackMovementController
         StartPositionLock(caster, version, planned, PositionLockSeconds * pace);
     }
 
+    // MoveToTargetIfNeededAsync claimed the new generation before this wait. The previous
+    // return cannot interrupt the swing. Read the native track, including pauses and hitstop.
+    internal static Task<bool> WaitForSwingAsync(Creature caster, Func<bool> ownsAction)
+    {
+        if (!Sessions.TryGetValue(caster, out var session) || !session.Teleported ||
+            session.LastSwing is not { } previous) return Task.FromResult(true);
+        if (NCombatRoom.Instance is not { } room || room.GetCreatureNode(caster) is not { } actor ||
+            !GodotObject.IsInstanceValid(actor) || !actor.IsInsideTree()) return Task.FromResult(false);
+        var tree = actor.GetTree();
+        return session.Chain.WaitForSwingAsync(session.Version, 1.0,
+            () => ownsAction() && caster.IsAlive && ReferenceEquals(NCombatRoom.Instance, room) &&
+                  ReferenceEquals(caster.CombatState, session.CombatState) && GodotObject.IsInstanceValid(actor) &&
+                  actor.IsInsideTree() && !actor.IsQueuedForDeletion(),
+            () =>
+            {
+                using var track = actor.SpineAnimation.GetCurrentTrack();
+                return track == null || track.GetAnimationName() != previous || track.IsComplete() ||
+                       track.GetTrackTime() >= session.CutSeconds;
+            },
+            async () =>
+            {
+                double delta = tree.Paused ? 0 : actor.GetProcessDeltaTime();
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                return delta;
+            });
+    }
+
     public static void ScheduleReturnAfterSegment(Creature caster, string commandName, bool isFinalSegment)
     {
         var session = Sessions.GetOrCreateValue(caster);
@@ -337,6 +371,9 @@ public static class MeiLinAttackMovementController
             return;
 
         var pace = MathF.Max(0.2f, GetPaceMultiplier());
+        session.LastSwing = commandName;
+        session.CutSeconds = isFinalSegment ? SingleHitCutSeconds : MultiHitCutSeconds;
+        session.NextChainUsesSecondClip = commandName == "attack_play1";
         var animScale = MathF.Max(1f, MeiLinCommandVfxCoordinator.GetAttackAnimTimeScale());
         var rawDuration = MathF.Max(0.45f, MeiLinCommandVfxCoordinator.GetCommandDurationSeconds(commandName));
         var scaledPlayDuration = rawDuration / animScale;
@@ -430,6 +467,7 @@ public static class MeiLinAttackMovementController
             var model = GetModelRoot(casterNode);
             var origin = session.HasOrigin ? session.OriginGlobalPosition : model.GlobalPosition;
 
+            var endCommand = interruptedCommandName ?? session.LastSwing;
             session.Returning = true;
             PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "leave_target");
             MainFile.Logger.Info($"[MeiLinMove] Teleport return to origin. origin={origin}");
@@ -442,8 +480,8 @@ public static class MeiLinAttackMovementController
             model.GlobalPosition = origin;
             PlayMovementEffectPair(casterNode, GetCreatureFootAnchor(casterNode), "arrive_origin");
 
-            if (!string.IsNullOrWhiteSpace(interruptedCommandName))
-                MeiLinCommandVfxCoordinator.QueueAttackEndToIdle(caster, interruptedCommandName);
+            if (!string.IsNullOrWhiteSpace(endCommand))
+                MeiLinCommandVfxCoordinator.QueueAttackEndToIdle(caster, endCommand);
         }
         catch (Exception ex)
         {
@@ -752,6 +790,7 @@ public static class MeiLinAttackMovementController
         session.Returning = false;
         session.PendingAttackRequested = false;
         session.NextChainUsesSecondClip = false;
+        session.LastSwing = null;
         session.CurrentTarget = null;
         session.OriginGlobalPosition = Vector2.Zero;
         session.AttackGlobalPosition = Vector2.Zero;

@@ -1,3 +1,4 @@
+using cznlib.Skins;
 using MeiLinMod.MeiLinModCode.Mechanics.CardHoldOverlay;
 using MeiLinMod.MeiLinModCode.Mechanics.Settings;
 using MeiLinMod.MeiLinModCode.Encounters;
@@ -22,11 +23,30 @@ internal static class MeiLinRitsuMigration
         ModTypeDiscoveryHub.RegisterModAssembly(MainFile.ModId, assembly);
         MeiLinRitsuContentRegistration.Register(assembly);
         RegisterSettingsPage();
+        RegisterAppearance();
         RegisterOptionalPatchers();
         RitsuLibFramework.SubscribeLifecycle<CardPlayingEvent>(MeiLinAttackMovementController.OnCardPlaying);
         RitsuLibFramework.SubscribeLifecycle<AttackStartingEvent>(MeiLinAttackMovementController.OnAttackStarting);
         RitsuLibFramework.SubscribeLifecycle<CombatEndedEvent>(MeiLinAttackMovementController.OnCombatEnded);
         MainFile.Logger.Info("[MeiLinRitsuMigration] RitsuLib integration initialized.");
+    }
+
+    internal static void RegisterAppearance()
+    {
+        CznSkins.Register(new CznSkinProvider
+        {
+            CharacterId = "MEILINMOD_MEI_LIN_MOD",
+            ModId = MainFile.ModId,
+            DisplayName = "梅玲",
+            SettingsPageId = SettingsPageId,
+            IsStandaloneCharacter = true,
+            Skins = [new CznSkinDefinition("meilin", "梅玲",
+                PortraitPath: "res://MeiLinMod/spine/idle/idle.tres")
+            {
+                CznCharacterId = "1027",
+                RequiredPaths = ["res://MeiLinMod/scenes/meilin_character.tscn", "res://MeiLinMod/scenes/meilin_bg.tscn"]
+            }]
+        });
     }
 
     private static void RegisterOptionalPatchers()
@@ -57,7 +77,6 @@ internal static class MeiLinRitsuMigration
         var combatAnimationPatcher = RitsuLibFramework.CreatePatcher(MainFile.ModId, "optional-combat-animation", "optional combat animation");
         combatAnimationPatcher.RegisterPatch<MeiLinTriggerAnimPatch>();
         combatAnimationPatcher.RegisterPatch<MeiLinReplayVisualContextPatch>();
-        combatAnimationPatcher.RegisterPatch<MeiLinReplayAttackAnimationPatch>();
         combatAnimationPatcher.RegisterPatch<MeiLinBattleVfxWarmPatch>();
         combatAnimationPatcher.PatchAll();
 

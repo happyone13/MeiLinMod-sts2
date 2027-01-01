@@ -1,5 +1,4 @@
 using System.Threading;
-using MegaCrit.Sts2.Core.Commands.Builders;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
@@ -19,6 +18,7 @@ public static class MeiLinReplayVisuals
         set => ActiveCard.Value = value;
     }
 
+    // Replays suppress duplicate voice and cinematics. Each normal swing still reaches TriggerAnim.
     public static bool ShouldSkip(Creature? caster = null)
     {
         var card = CurrentCard;
@@ -50,23 +50,4 @@ public sealed class MeiLinReplayVisualContextPatch : IPatchMethod
     // Restore the caller immediately so nested/autoplayed cards get their own scope.
     public static void Postfix(CardModel? __state) => MeiLinReplayVisuals.CurrentCard = __state;
     public static void Finalizer(CardModel? __state) => MeiLinReplayVisuals.CurrentCard = __state;
-}
-
-public sealed class MeiLinReplayAttackAnimationPatch : IPatchMethod
-{
-    public static string PatchId => "MeiLinMod.Animation.SkipReplayAttack";
-    public static bool IsCritical => false;
-    public static string Description => "Keep replay damage while skipping repeated MeiLin attacker animations";
-
-    public static ModPatchTarget[] GetTargets() =>
-    [
-        PatchTarget.Method(typeof(AttackCommand), nameof(AttackCommand.Execute), typeof(PlayerChoiceContext))
-    ];
-
-    public static void Prefix(AttackCommand __instance)
-    {
-        if (__instance.CardPlay is { IsFirstInSeries: false } play
-            && play.Card.Owner?.Character is MeiLinCharacter)
-            __instance.WithNoAttackerAnim();
-    }
 }

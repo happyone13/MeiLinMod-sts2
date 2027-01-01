@@ -30,7 +30,7 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         var root = manifest.RootElement;
 
         Assert.Equal("MeiLinMod", root.GetProperty("id").GetString());
-        Assert.Equal("v0.5.1", root.GetProperty("version").GetString());
+        Assert.Equal("v0.5.2", root.GetProperty("version").GetString());
         Assert.Equal("v0.115.0", root.GetProperty("min_game_version").GetString());
         Assert.True(root.GetProperty("affects_gameplay").GetBoolean());
 
@@ -39,7 +39,7 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         var ritsuDependency = Assert.Single(dependencies, dep => dep.GetProperty("id").GetString() == "STS2-RitsuLib");
         var cznDependency = Assert.Single(dependencies, dep => dep.GetProperty("id").GetString() == "cznlib");
         Assert.Equal("0.6.26", ritsuDependency.GetProperty("min_version").GetString());
-        Assert.Equal("1.6.0", cznDependency.GetProperty("min_version").GetString());
+        Assert.Equal("1.6.1", cznDependency.GetProperty("min_version").GetString());
         Assert.Contains(typeof(MeiLinCharacter).Assembly.GetReferencedAssemblies(), a => a.Name == "cznlib");
         Assert.DoesNotContain(dependencies, dependency =>
             dependency.ValueKind == JsonValueKind.String && dependency.GetString() == "BaseLib" ||
@@ -94,11 +94,10 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         var project = XDocument.Load(RepoFile("MeiLinMod.csproj"));
 
         Assert.Contains("binary_format/architecture=\"msil\"", exportPreset);
-        Assert.Contains("LocalModsDirName", project.ToString());
-        Assert.Contains("$(Sts2Path)/mods2", project.ToString());
-        Assert.Contains("$(Sts2Path)/$(LocalModsDirName)/", project.ToString());
-        Assert.Contains("LegacyModsPath", project.ToString());
-        Assert.Contains("MirrorGodotPackToLegacyModsFolder", project.ToString());
+        Assert.Contains("$(Sts2Path)/mods/", project.ToString());
+        Assert.DoesNotContain("LocalModsDirName", project.ToString());
+        Assert.DoesNotContain("LegacyModsPath", project.ToString());
+        Assert.DoesNotContain("MirrorGodotPackToLegacyModsFolder", project.ToString());
         Assert.Contains("packages/**", exportPreset);
         Assert.Contains("tmp/**", exportPreset);
         Assert.Contains("tests/**", exportPreset);
@@ -132,16 +131,16 @@ public sealed class MigrationDependencyTests : CombatTestSuite
 
         Assert.True(File.Exists(pckPath), $"Expected installed pck to exist at {pckPath}.");
 
-        var pckBytes = File.ReadAllBytes(pckPath);
+        var pckPaths = ReadPckPaths(pckPath);
 
-        AssertBinaryContains(pckBytes, "MeiLinMod/vfx_configs/1027/generated/meilin_vfx_commands.json");
-        AssertBinaryContains(pckBytes, "MeiLinMod/scenes/meilin_icon.tscn");
-        AssertBinaryContains(pckBytes, "GodotScripts/Character/MeilinCharacterAnimBridge.cs");
-        AssertBinaryContains(pckBytes, "GodotScripts/Nodes/SpineAutoPlayer.cs");
-        AssertBinaryContains(pckBytes, "GodotScripts/StanceVfx/MeiLinAuraBlobEmitter.cs");
-        AssertBinaryContains(pckBytes, "GodotScripts/StanceVfx/MeiLinCalmFrostStreakSpawner.cs");
-        AssertBinaryContains(pckBytes, "GodotScripts/StanceVfx/MeiLinWrathActivationBurst.cs");
-        AssertBinaryContains(pckBytes, "GodotScripts/StanceVfx/MeiLinWrathGlowSparkSpawner.cs");
+        AssertPckContainsPath(pckPaths, "MeiLinMod/vfx_configs/1027/generated/meilin_vfx_commands.json");
+        AssertPckContainsPath(pckPaths, "MeiLinMod/scenes/meilin_icon.tscn");
+        AssertPckContainsPath(pckPaths, "GodotScripts/Character/MeilinCharacterAnimBridge.cs");
+        AssertPckContainsPath(pckPaths, "GodotScripts/Nodes/SpineAutoPlayer.cs");
+        AssertPckContainsPath(pckPaths, "GodotScripts/StanceVfx/MeiLinAuraBlobEmitter.cs");
+        AssertPckContainsPath(pckPaths, "GodotScripts/StanceVfx/MeiLinCalmFrostStreakSpawner.cs");
+        AssertPckContainsPath(pckPaths, "GodotScripts/StanceVfx/MeiLinWrathActivationBurst.cs");
+        AssertPckContainsPath(pckPaths, "GodotScripts/StanceVfx/MeiLinWrathGlowSparkSpawner.cs");
 
         foreach (var forbiddenMarker in new[]
                  {
@@ -167,7 +166,7 @@ public sealed class MigrationDependencyTests : CombatTestSuite
                      "MeiLinModCode/Entry/GlobalUsings.cs"
                  })
         {
-            AssertBinaryDoesNotContain(pckBytes, forbiddenMarker);
+            AssertPckDoesNotContainPath(pckPaths, forbiddenMarker);
         }
     }
 
@@ -191,8 +190,8 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         Assert.Equal(FileSha256(installedDllPath), FileSha256(loadedDllPath));
 
         var loadedDllBytes = File.ReadAllBytes(loadedDllPath);
-        AssertBinaryContains(loadedDllBytes, "MeiLinRitsuMigration");
-        AssertBinaryDoesNotContain(loadedDllBytes, "Alchyr.Sts2.BaseLib");
+        Assert.True(ContainsUtf8Marker(loadedDllBytes, "MeiLinRitsuMigration"));
+        Assert.False(ContainsUtf8Marker(loadedDllBytes, "Alchyr.Sts2.BaseLib"));
     }
 
     [Fact]
@@ -221,7 +220,8 @@ public sealed class MigrationDependencyTests : CombatTestSuite
 
         Assert.Contains("RewriteMeiLinSts2TestManifestWithVersionedDependencies", targetNames);
         Assert.Contains("RewriteMeiLinSts2TestDependencyManifestsWithVersionedDependencies", targetNames);
-        Assert.Contains("MirrorMeiLinSts2Mods2DependenciesForTests", targetNames);
+        Assert.Contains("PrepareMeiLinSts2DependenciesForTests", targetNames);
+        Assert.DoesNotContain("MirrorMeiLinSts2Mods2DependenciesForTests", targetNames);
         Assert.Contains("&quot;min_version&quot;", projectText);
         Assert.Contains("<Sts2TestDisabledModIds>BaseLib;", projectText);
         Assert.Contains("Sts2RitsuLibWorkshopPath", projectText);
@@ -285,31 +285,62 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         var sts2Path = Path.GetDirectoryName(executablePath)
                        ?? throw new InvalidOperationException($"Could not determine STS2 root from executable path: {executablePath}");
 
-        var legacyMainModPath = Path.Combine(sts2Path, "mods", "MeiLinMod", fileName);
-        if (File.Exists(legacyMainModPath))
-            return legacyMainModPath;
-
-        return Path.Combine(sts2Path, "mods2", "MeiLinMod", fileName);
+        return Path.Combine(sts2Path, "mods", "MeiLinMod", fileName);
     }
 
-    private static void AssertBinaryContains(byte[] haystack, string marker)
+    private static void AssertPckContainsPath(IReadOnlySet<string> paths, string path)
     {
-        Assert.True(ContainsUtf8Marker(haystack, marker), $"Expected installed pck to contain marker: {marker}");
+        Assert.Contains(path, paths);
     }
 
-    private static void AssertBinaryDoesNotContain(byte[] haystack, string marker)
+    private static void AssertPckDoesNotContainPath(IReadOnlySet<string> paths, string path)
     {
-        Assert.False(ContainsUtf8Marker(haystack, marker), $"Installed pck unexpectedly contains marker: {marker}");
+        Assert.DoesNotContain(path, paths);
     }
 
-    private static bool ContainsUtf8Marker(byte[] haystack, string marker)
+    private static IReadOnlySet<string> ReadPckPaths(string pckPath)
     {
-        return haystack.AsSpan().IndexOf(Encoding.UTF8.GetBytes(marker)) >= 0;
+        using var stream = File.OpenRead(pckPath);
+        using var reader = new BinaryReader(stream, Encoding.UTF8);
+
+        var magic = Encoding.ASCII.GetString(reader.ReadBytes(4));
+        Assert.Equal("GDPC", magic);
+
+        var packVersion = reader.ReadUInt32();
+        stream.Position = 24;
+        var fileBase = reader.ReadUInt64();
+        var directoryOffset = packVersion >= 3 ? reader.ReadUInt64() : fileBase;
+        Assert.InRange(directoryOffset, 1UL, (ulong)stream.Length - 1);
+        stream.Position = checked((long)directoryOffset);
+
+        var fileCount = reader.ReadUInt32();
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        for (uint index = 0; index < fileCount; index++)
+        {
+            var pathLength = reader.ReadUInt32();
+            var path = Encoding.UTF8.GetString(reader.ReadBytes(checked((int)pathLength)))
+                .TrimEnd('\0')
+                .Replace('\\', '/');
+            Assert.False(string.IsNullOrWhiteSpace(path), $"PCK entry {index} has an empty path.");
+
+            reader.ReadUInt64();
+            reader.ReadUInt64();
+            reader.ReadBytes(16);
+            reader.ReadUInt32();
+            paths.Add(path);
+        }
+
+        return paths;
     }
 
     private static string FileSha256(string path)
     {
         return Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+    }
+
+    private static bool ContainsUtf8Marker(byte[] haystack, string marker)
+    {
+        return haystack.AsSpan().IndexOf(Encoding.UTF8.GetBytes(marker)) >= 0;
     }
 
     private static IEnumerable<string> MainSourceFiles()

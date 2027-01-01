@@ -13,7 +13,8 @@
 
 - Godot 4.5.1
 - C# / .NET 9
-- STS2 0.110 / STS2.RitsuLib 0.5.0（0.110 运行时变体与 NuGet 编译期 API）
+- STS2 0.115 / STS2.RitsuLib 0.6.26
+- cznlib 1.6.1，提供卡牌外观、攻击衔接、自定义演出包装、皮肤选择和资源预热 API
 - RitsuLib optional patcher
 - TestTheSpire headless 测试
 - Spine Godot GDExtension
@@ -60,7 +61,7 @@ BaseLib 已不再作为主 Mod 的编译期或运行时依赖。默认测试环�
 5. `MeiLinCommandVfxCoordinator.PreloadConfiguredScenes()` 预加载 VFX 配置引用场景。
 6. `MeiLinAttackMovementController.PreloadMovementEffects()` 预加载位移特效。
 
-入口中不再调用 `harmony.PatchAll()`。补丁由 `MeiLinRitsuMigration.RegisterOptionalPatchers()` 分区注册。
+入口中不再调用 `harmony.PatchAll()`。补丁由 `MeiLinRitsuMigration.RegisterOptionalPatchers()` 分区注册。当前攻击位移会话和上一段挥击的衔接等待使用 cznlib `CznAttackSession`，攻击目标、动画段数、命中结算和角色专属时间轴仍由梅玲代码控制。梅玲皮肤也注册到 cznlib 选角体系。原有攻击会保留伤害与结算，只移除了抑制连续攻击动画的补丁。
 
 ## RitsuLib 集成
 
@@ -139,7 +140,7 @@ RitsuLib 设置页当前覆盖：
 
 ## 导出策略
 
-`MeiLinMod.csproj` 和 `export_presets.cfg` 会排除开发目录和废弃资源，避免把普通 C# 源码、测试、文档、工具、旧 BaseLib 包、编辑器插件和临时文件打入 `.pck`。Windows/Linux 本地输出优先使用游戏目录下已经存在的 `mods2`，没有 `mods2` 时回退到旧 `mods`；当两者不同时，会镜像到旧 `mods` 以兼容 TestTheSpire。
+`MeiLinMod.csproj` 和 `export_presets.cfg` 会排除开发目录和废弃资源，避免把普通 C# 源码、测试、文档、工具、旧 BaseLib 包、编辑器插件和临时文件打入 `.pck`。测试与导出验证覆盖 `mods` 目录。不要把验证产物当成游戏内部署。
 
 Godot 场景实际引用的 C# 脚本被移动到 `GodotScripts`。普通运行时代码保留在 `MeiLinModCode`，并由 DLL 承载。
 
@@ -165,11 +166,13 @@ Godot 场景实际引用的 C# 脚本被移动到 `GodotScripts`。普通运行�
 - VFX 命令配置。
 - 遥测 PostHog adapter 和 RunHistory 过滤。
 
-最近一次完整结果：
+迁移到 cznlib 1.6.1 后的最新完整结果：
 
 ```text
-SUMMARY total=54 passed=54 failed=0 skipped=0
+SUMMARY total=87 passed=86 failed=0 skipped=1
 ```
+
+修复遥测文档断言后，`TelemetryScaffoldTests` 已通过。独立回归中，友纪完整测试通过 `53/53`，cznlib 单元测试通过 `200/200`。旧版 54 项与 0.108 结果只作为历史记录，不表示当前完整回归。
 
 0.108 迁移依赖专项结果：
 

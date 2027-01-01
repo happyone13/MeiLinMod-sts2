@@ -366,7 +366,10 @@ public static class MeiLinCommandVfxCoordinator
 
         var animation = command.Animation.FirstOrDefault();
         if (casterNode != null && GodotObject.IsInstanceValid(casterNode) && !string.IsNullOrWhiteSpace(animation?.AnimationName))
-            PlayCharacterAction(casterNode, animation.AnimationName, queueEndAnimation);
+            // Positioned attacks defer recovery to the current movement generation. An incoming
+            // card can take over the pose without first queuing attack_end and idle.
+            PlayCharacterAction(casterNode, animation.AnimationName,
+                queueEndAnimation && !MeiLinAttackMovementController.IsPositionedForChain(caster));
 
         var fallbackHitDelay = GetFirstHitDelaySeconds(command);
         var rawHitWait = fallbackHitDelay >= 0f

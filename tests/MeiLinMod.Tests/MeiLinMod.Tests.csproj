@@ -30,7 +30,7 @@
     <Sts2WorkshopContentPath Condition="'$(Sts2WorkshopContentPath)' == ''">$(Sts2SteamAppsPath)/workshop/content/2868840</Sts2WorkshopContentPath>
     <Sts2RitsuLibWorkshopPath Condition="'$(Sts2RitsuLibWorkshopPath)' == '' and Exists('$(Sts2WorkshopContentPath)/3747602295')">$(Sts2WorkshopContentPath)/3747602295</Sts2RitsuLibWorkshopPath>
     <Sts2RitsuLibSourcePath Condition="'$(Sts2RitsuLibSourcePath)' == '' and Exists('$(Sts2RitsuLibWorkshopPath)')">$(Sts2RitsuLibWorkshopPath)</Sts2RitsuLibSourcePath>
-    <Sts2RitsuLibSourcePath Condition="'$(Sts2RitsuLibSourcePath)' == '' and Exists('$(Sts2Path)/mods2/STS2-RitsuLib')">$(Sts2Path)/mods2/STS2-RitsuLib</Sts2RitsuLibSourcePath>
+    <Sts2RitsuLibSourcePath Condition="'$(Sts2RitsuLibSourcePath)' == '' and Exists('$(Sts2Path)/mods/STS2-RitsuLib')">$(Sts2Path)/mods/STS2-RitsuLib</Sts2RitsuLibSourcePath>
   </PropertyGroup>
 
   <ItemGroup>
@@ -73,18 +73,18 @@
            Text="Build the 0.115 test framework with tools/build_testthespire_115.ps1, or set TestTheSpireAssemblyPath to a compatible DLL." />
   </Target>
 
-  <Target Name="MirrorMeiLinSts2Mods2DependenciesForTests" BeforeTargets="RunSts2Tests;ListSts2Tests">
+  <Target Name="PrepareMeiLinSts2DependenciesForTests" BeforeTargets="RunSts2Tests;ListSts2Tests">
     <ItemGroup>
       <_MeiLinMods2TestDependency Include="$(Sts2RitsuLibSourcePath)/**/*" Condition="'$(Sts2RitsuLibSourcePath)' != '' and Exists('$(Sts2RitsuLibSourcePath)') and !Exists('$(Sts2Path)/mods/STS2-RitsuLib.0.6.26.variant-pack/mod_manifest.json')">
         <TargetDir>RitsuLib/</TargetDir>
       </_MeiLinMods2TestDependency>
-      <_MeiLinMods2TestDependency Include="$(Sts2Path)/mods2/BaseLib.3.3.2/**/*" Condition="Exists('$(Sts2Path)/mods2/BaseLib.3.3.2')">
+      <_MeiLinMods2TestDependency Include="$(Sts2Path)/mods/BaseLib.3.3.2/**/*" Condition="Exists('$(Sts2Path)/mods/BaseLib.3.3.2')">
         <TargetDir>BaseLib.3.3.2/</TargetDir>
       </_MeiLinMods2TestDependency>
-      <_MeiLinMods2TestDependency Include="$(Sts2Path)/mods2/YukiMod/**/*" Condition="Exists('$(Sts2Path)/mods2/YukiMod')">
+      <_MeiLinMods2TestDependency Include="$(Sts2Path)/mods/YukiMod/**/*" Condition="Exists('$(Sts2Path)/mods/YukiMod')">
         <TargetDir>YukiMod/</TargetDir>
       </_MeiLinMods2TestDependency>
-      <_MeiLinMods2TestDependency Include="$(Sts2Path)/mods2/KaylaMod/**/*" Condition="Exists('$(Sts2Path)/mods2/KaylaMod')">
+      <_MeiLinMods2TestDependency Include="$(Sts2Path)/mods/KaylaMod/**/*" Condition="Exists('$(Sts2Path)/mods/KaylaMod')">
         <TargetDir>KaylaMod/</TargetDir>
       </_MeiLinMods2TestDependency>
     </ItemGroup>

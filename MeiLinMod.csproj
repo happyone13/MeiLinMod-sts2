@@ -3,7 +3,7 @@
         <TargetFramework>net9.0</TargetFramework>
         <!-- SpineCSharp is built and shipped by cznlib only. -->
         <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
-        <Version>0.5.1</Version>
+        <Version>0.5.2</Version>
         <ImplicitUsings>true</ImplicitUsings>
         <Nullable>enable</Nullable> <!--Makes code analysis regarding null values stricter.-->
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -39,10 +39,7 @@
         <Sts2Path115 Condition="'$(Sts2Path115)' == '' and '$(STS2_115_PATH)' != ''">$(STS2_115_PATH)</Sts2Path115>
         <Sts2Path115 Condition="'$(Sts2Path115)' == '' and Exists('$(SteamLibraryPath)/common/Slay the Spire 2')">$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path115>
         <Sts2Path Condition="'$(Sts2TargetVersion)' == '115'">$(Sts2Path115)</Sts2Path>
-        <LocalModsDirName Condition="'$(LocalModsDirName)' == '' and Exists('$(Sts2Path)/mods2')">mods2</LocalModsDirName>
-        <LocalModsDirName Condition="'$(LocalModsDirName)' == ''">mods</LocalModsDirName>
-        <ModsPath Condition="'$(ModsPath)' == ''">$(Sts2Path)/$(LocalModsDirName)/</ModsPath>
-        <LegacyModsPath Condition="'$(LegacyModsPath)' == ''">$(Sts2Path)/mods/</LegacyModsPath>
+        <ModsPath Condition="'$(ModsPath)' == ''">$(Sts2Path)/mods/</ModsPath>
         <Sts2DataDir>$(Sts2Path)/data_sts2_windows_x86_64</Sts2DataDir>
     </PropertyGroup>
 
@@ -54,10 +51,7 @@
 
         <!-- The below should not need to be changed. -->
         <Sts2Path>$(SteamLibraryPath)/common/Slay the Spire 2</Sts2Path>
-        <LocalModsDirName Condition="'$(LocalModsDirName)' == '' and Exists('$(Sts2Path)/mods2')">mods2</LocalModsDirName>
-        <LocalModsDirName Condition="'$(LocalModsDirName)' == ''">mods</LocalModsDirName>
-        <ModsPath>$(Sts2Path)/$(LocalModsDirName)/</ModsPath>
-        <LegacyModsPath>$(Sts2Path)/mods/</LegacyModsPath>
+        <ModsPath>$(Sts2Path)/mods/</ModsPath>
         <Sts2DataDir>$(Sts2Path)/data_sts2_linuxbsd_x86_64</Sts2DataDir>
     </PropertyGroup>
 
@@ -163,13 +157,6 @@
         <Message Text="Copying .dll and manifest to mods folder." Importance="high" />
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
         <Copy SourceFiles="MeiLinMod.json" DestinationFolder="$(ModsPath)$(MSBuildProjectName)/" />
-        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(LegacyModsPath)$(MSBuildProjectName)/" Condition="'$(LegacyModsPath)' != '' and '$(LegacyModsPath)' != '$(ModsPath)'" />
-        <Copy SourceFiles="MeiLinMod.json" DestinationFolder="$(LegacyModsPath)$(MSBuildProjectName)/" Condition="'$(LegacyModsPath)' != '' and '$(LegacyModsPath)' != '$(ModsPath)'" />
-    </Target>
-
-    <Target Name="MirrorGodotPackToLegacyModsFolder" AfterTargets="GodotPackOnBuild;GodotPublish" Condition="'$(LegacyModsPath)' != '' and '$(LegacyModsPath)' != '$(ModsPath)' and Exists('$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck')">
-        <Message Text="Mirroring Godot .pck to legacy mods folder for test loaders" Importance="high" />
-        <Copy SourceFiles="$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck" DestinationFolder="$(LegacyModsPath)$(MSBuildProjectName)/" />
     </Target>
 
     <Target Name="CreateGodotExportIgnoreMarkers" BeforeTargets="GodotPackOnBuild;GodotPublish" Condition="'$(IsInnerGodotExport)' != 'true' and '@(GodotExportIgnoreMarker)' != ''">
@@ -182,12 +169,12 @@
 
     <Target Name="GodotPackOnBuild" AfterTargets="Build" Condition="'$(GodotPath)' != '' and Exists('$(GodotPath)') and '$(IsInnerGodotExport)' != 'true'">
         <Message Text="Exporting Godot .pck to mods folder on Build" Importance="high" />
-        <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck&quot;" EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;ModsPath=$(ModsPath);LegacyModsPath=$(LegacyModsPath);Sts2TargetVersion=$(Sts2TargetVersion);STS2_115_PATH=$(Sts2Path115)" ContinueOnError="WarnAndContinue" />
+        <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck&quot;" EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;ModsPath=$(ModsPath);Sts2TargetVersion=$(Sts2TargetVersion);STS2_115_PATH=$(Sts2Path115)" ContinueOnError="WarnAndContinue" />
     </Target>
 
     <Target Name="GodotPublish" AfterTargets="Publish" Condition="'$(GodotPath)' != '' and Exists('$(GodotPath)') and '$(IsInnerGodotExport)' != 'true'">
         <Message Text="Exporting Godot .pck to mods folder" Importance="high" />
-        <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck&quot;" EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;ModsPath=$(ModsPath);LegacyModsPath=$(LegacyModsPath);Sts2TargetVersion=$(Sts2TargetVersion);STS2_115_PATH=$(Sts2Path115)" ContinueOnError="WarnAndContinue" />
+        <Exec Command="&quot;$(GodotPath)&quot; --headless --export-pack &quot;BasicExport&quot; &quot;$(ModsPath)$(MSBuildProjectName)/$(MSBuildProjectName).pck&quot;" EnvironmentVariables="IsInnerGodotExport=true;MSBUILDDISABLENODEREUSE=1;ModsPath=$(ModsPath);Sts2TargetVersion=$(Sts2TargetVersion);STS2_115_PATH=$(Sts2Path115)" ContinueOnError="WarnAndContinue" />
     </Target>
 
     <Target Name="GodotPublishSkipped" AfterTargets="Publish" Condition="'$(GodotPath)' == '' or !Exists('$(GodotPath)')">

@@ -1,6 +1,8 @@
 # MeiLinMod BaseLib 到 RitsuLib 迁移计划
 
-本分支采用渐进迁移。当前代码和 manifest 已经移除 BaseLib 依赖，内容注册、设置页和补丁注册由 RitsuLib 承接。迁移过程中必须保持现有卡牌 ID、本地化 key、存档行为、VFX 时间轴、位移补丁、背身立绘和动态卡图行为不漂移。
+本分支已完成 BaseLib 到 RitsuLib 的迁移，并以 STS2 0.115、STS2.RitsuLib 0.6.26 为当前基线。当前三个协作仓库位于 `feat/cznlib-combat-motion`。cznlib 1.6.1 负责共享战斗表现与皮肤 API，MeiLinMod 的攻击等待、连续动作衔接、位移归位和梅玲皮肤已接入；卡牌结算、VFX 时序和角色资源仍由 MeiLinMod 负责。迁移过程中必须保持现有卡牌 ID、本地化 key、存档行为、VFX 时间轴、位移补丁、背身立绘和动态卡图行为不漂移。
+
+下文 0.108、RitsuLib 0.4.x 和 TestTheSpire 54 项是迁移过程的历史记录，不能当作当前版本的构建基线或最新回归结果。
 
 ## 当前状态
 
@@ -23,7 +25,7 @@
 15. 新增 TestTheSpire 自动测试项目，并通过全量验证。
 16. 启用 RitsuLib 遥测 applicant，接入 PostHog US、RunHistory 和 MeiLin 自定义平衡 summary。
 
-最近验证：
+迁移阶段历史验证：
 
 - `dotnet build tests\MeiLinMod.Tests\MeiLinMod.Tests.csproj -p:IsInnerGodotExport=true` 成功，当前默认目标为 STS2 `v0.108.0` 和 `STS2.RitsuLib 0.4.50`。Windows/Linux 本地输出优先使用游戏目录下已经存在的 `mods2`，没有 `mods2` 时回退到旧 `mods`；当两者不同时，会把 DLL/manifest/PCK 镜像到旧 `mods`，兼容 TestTheSpire 仍扫描 `mods` 的路径。
 - 全量 TestTheSpire 通过：
@@ -43,6 +45,10 @@ SUMMARY total=9 passed=9 failed=0 skipped=0
 - YukiMod 空设置面板兼容补丁仍保留：旧 YukiMod 触发 `XCskin_ModSettingsPanel` 空 VBox 的临时 `_Ready` 异常时，由 `YukiSettingsPanelEmptyReadyCompatPatch` 只针对该窄条件抑制。
 - PCK marker 检查通过：包含 `GodotScripts/...`、`MeiLinMod/vfx_configs/1027/generated/meilin_vfx_commands.json` 和 `MeiLinMod.json`；不包含 `MeiLinModCode/`、`tests/`、`docs/`、`tools/`、旧 BaseLib package、`BaseLib.pck`、`~libspine_godot` 和 `.codex_tmp/`。
 - 安装目录一致性测试已加入：`MeiLinMod.json` 必须与仓库一致，安装 DLL 必须与当前测试加载的主 Mod DLL 哈希一致，并且 DLL 不含旧 `Alchyr.Sts2.BaseLib` 标记。
+
+## 当前遥测与参考
+
+MeiLinMod 已通过 `TelemetryRegistry.RegisterApplicant(...)` 注册申请项，当前请求 `BasicUsage`、`ModInventory`、`Diagnostics` 和仅筛选梅玲跑局的 `RunHistory`。配置、注册和适配器按 `STSVWB` 与 `STSVLogs` 的分层方式组织。`run_history.completed` 是完整平衡数据来源；Mod 不发送自定义平衡摘要。隐私边界和字段查询方法见项目概览与 `docs/posthog/`。
 
 ## 迁移入口
 

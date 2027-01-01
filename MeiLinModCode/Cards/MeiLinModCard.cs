@@ -55,7 +55,7 @@ public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, 
 
     protected void PrepareAttackAnimation(int hitCount = 1)
     {
-        if (Owner?.Creature is not { } caster || MeiLinReplayVisuals.ShouldSkip(caster) ||
+        if (Owner?.Creature is not { } caster ||
             SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
             return;
 
@@ -65,11 +65,18 @@ public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, 
     public override async Task BeforeCardPlayed(CardPlay cardPlay)
     {
         UltimateCinematicPlayedForCurrentPlay = false;
-        if (!cardPlay.IsFirstInSeries)
-            return;
-
         if (cardPlay.Card != this || Owner?.Creature == null || Owner.Character is not MeiLinCharacterModel)
             return;
+
+        if (!cardPlay.IsFirstInSeries)
+        {
+            if (Type == CardType.Attack && SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant)
+            {
+                MeiLinBattleAnimationService.PrepareNextAttackContext(Owner.Creature, cardPlay.Target);
+                MeiLinAttackMovementController.NotifyAttackCardStarting(Owner.Creature, cardPlay.Target);
+            }
+            return;
+        }
 
         if (MeiLinModConfig.UseCombatEffects && MeiLinSharedSettings.UltimateCinematicsEnabled && ShouldPlayUxCinematic())
         {

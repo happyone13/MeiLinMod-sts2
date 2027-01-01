@@ -39,7 +39,9 @@ public sealed class ReplayAnimationTests : CombatTestSuite
 
         Assert.Equal(hpBefore - 6m * damage, (decimal)EnemyAt(0).CurrentHp);
         Assert.Equal(new[] { false, true, true, false, true, true }, probe.Plays.Select(p => p.Skip).ToArray());
-        Assert.Equal(new[] { true, false, false, true, false, false }, probe.AttackerAnimations.ToArray());
+        Assert.Equal(6, probe.AttackTriggers);
+        Assert.Equal(6, probe.AttackerAnimations.Count);
+        Assert.All(probe.AttackerAnimations, enabled => Assert.True(enabled));
         Assert.Equal(8, probe.ReplayHitCallbacks.Count);
         Assert.All(probe.ReplayHitCallbacks, cinematic => Assert.False(cinematic));
         Assert.False(MeiLinReplayVisuals.ShouldSkip(Player.Creature));
@@ -75,6 +77,7 @@ public sealed class ReplayAnimationTests : CombatTestSuite
         private readonly Creature _owner;
         private readonly Harmony _harmony = new("MeiLinMod.Tests.ReplayVisualProbe");
         public List<(CardModel Card, bool Skip)> Plays { get; } = [];
+        public int AttackTriggers { get; private set; }
         public List<bool> AttackerAnimations { get; } = [];
         public List<bool> ReplayHitCallbacks { get; } = [];
 
@@ -84,6 +87,9 @@ public sealed class ReplayAnimationTests : CombatTestSuite
             _active = this;
             _harmony.Patch(AccessTools.Method(typeof(Hook), nameof(Hook.BeforeCardPlayed), [typeof(CombatState), typeof(CardPlay)]),
                 postfix: new HarmonyMethod(typeof(ReplayProbe), nameof(AfterBeforeCardPlayed)));
+            _harmony.Patch(AccessTools.Method(typeof(CreatureCmd), nameof(CreatureCmd.TriggerAnim),
+                [typeof(Creature), typeof(string), typeof(float)]),
+                prefix: new HarmonyMethod(typeof(ReplayProbe), nameof(CountTrigger)) { priority = Priority.First });
             _harmony.Patch(AccessTools.Method(typeof(AttackCommand), nameof(AttackCommand.Execute)),
                 prefix: new HarmonyMethod(typeof(ReplayProbe), nameof(BeforeAttack)) { priority = Priority.Last });
         }
@@ -109,6 +115,12 @@ public sealed class ReplayAnimationTests : CombatTestSuite
             }
             await MeiLinUgPresentation.PlayAsync(_owner, [], Hit);
             await MeiLinUxPresentation.PlayAsync(_owner, [], Hit);
+        }
+
+        private static void CountTrigger(Creature creature, string triggerName)
+        {
+            if (_active is { } probe && creature == probe._owner && triggerName == "Attack")
+                probe.AttackTriggers++;
         }
 
         private static void BeforeAttack(AttackCommand __instance)
