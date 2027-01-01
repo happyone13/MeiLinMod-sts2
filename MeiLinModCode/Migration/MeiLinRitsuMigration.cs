@@ -37,7 +37,8 @@ internal static class MeiLinRitsuMigration
                     ProviderId = "MeiLinMod/meilin",
                     IsEnabled = () => MeiLinSharedSettings.CombatEffectsEnabled &&
                         SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant,
-                    ReplaceHeal = true, ReplaceBlock = true, ReplacePowers = true
+                    ReplaceHeal = true, ReplaceBlock = true, ReplacePowers = true,
+                    DamageFeedback = CznDamageFeedback.All
                 });
         }
         catch (Exception ex)

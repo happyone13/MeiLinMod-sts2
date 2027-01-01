@@ -44,6 +44,7 @@ public partial class MainFile : Node
             return;
 
         cznlib.Presentation.CznPresentation.PrewarmDashSteps();
+        cznlib.Presentation.CznPresentation.PrewarmDamageFeedback();
         if (MeiLinSharedSettings.UltimateCinematicsEnabled)
         {
             CznRuntime.PrewarmRunScene(MeiLinUgPresentation.ScenePath);

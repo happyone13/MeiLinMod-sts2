@@ -30,7 +30,7 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         var root = manifest.RootElement;
 
         Assert.Equal("MeiLinMod", root.GetProperty("id").GetString());
-        Assert.Equal("v0.5.3", root.GetProperty("version").GetString());
+        Assert.Equal("v0.5.4", root.GetProperty("version").GetString());
         Assert.Equal("v0.115.0", root.GetProperty("min_game_version").GetString());
         Assert.True(root.GetProperty("affects_gameplay").GetBoolean());
 
@@ -39,7 +39,7 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         var ritsuDependency = Assert.Single(dependencies, dep => dep.GetProperty("id").GetString() == "STS2-RitsuLib");
         var cznDependency = Assert.Single(dependencies, dep => dep.GetProperty("id").GetString() == "cznlib");
         Assert.Equal("0.6.26", ritsuDependency.GetProperty("min_version").GetString());
-        Assert.Equal("1.6.2", cznDependency.GetProperty("min_version").GetString());
+        Assert.Equal("1.6.3", cznDependency.GetProperty("min_version").GetString());
         Assert.Contains(typeof(MeiLinCharacter).Assembly.GetReferencedAssemblies(), a => a.Name == "cznlib");
         Assert.DoesNotContain(dependencies, dependency =>
             dependency.ValueKind == JsonValueKind.String && dependency.GetString() == "BaseLib" ||
