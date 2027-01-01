@@ -39,7 +39,7 @@ public sealed class MigrationDependencyTests : CombatTestSuite
         var ritsuDependency = Assert.Single(dependencies, dep => dep.GetProperty("id").GetString() == "STS2-RitsuLib");
         var cznDependency = Assert.Single(dependencies, dep => dep.GetProperty("id").GetString() == "cznlib");
         Assert.Equal("0.6.26", ritsuDependency.GetProperty("min_version").GetString());
-        Assert.Equal("1.4.0", cznDependency.GetProperty("min_version").GetString());
+        Assert.Equal("1.5.0", cznDependency.GetProperty("min_version").GetString());
         Assert.Contains(typeof(MeiLinCharacter).Assembly.GetReferencedAssemblies(), a => a.Name == "cznlib");
         Assert.DoesNotContain(dependencies, dependency =>
             dependency.ValueKind == JsonValueKind.String && dependency.GetString() == "BaseLib" ||

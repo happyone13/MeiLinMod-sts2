@@ -1,4 +1,3 @@
-using cznlib.Warmup;
 using cznlib.Runtime;
 using Godot;
 using MegaCrit.Sts2.Core.Bindings.MegaSpine;
@@ -14,9 +13,6 @@ public static class MeiLinVfxHelper
     private static readonly StringName PreviewAnimationProperty = new("preview_animation");
     private static readonly StringName SpineSpriteClass = new("SpineSprite");
     private const string DefaultAnimation = "animation";
-
-    internal static void SeedScene(string scenePath, PackedScene? scene) =>
-        CznRuntime.SeedScene(scenePath, scene, CznAssetScope.Persistent);
 
     internal static bool IsSceneCached(string scenePath) => CznRuntime.TryGetCachedScene(scenePath, out _);
 
@@ -130,19 +126,10 @@ public static class MeiLinVfxHelper
 
     private static PackedScene? GetOrLoadScene(string scenePath)
     {
-        if (CznRuntime.TryGetCachedScene(scenePath, out var cached))
-            return cached;
-
-        if (CznScenePrewarmer.TryTakeLoadedImmediate(scenePath, out var threadedScene) && threadedScene != null)
-        {
-            SeedScene(scenePath, threadedScene);
-            return threadedScene;
-        }
-
         PackedScene? scene;
         try
         {
-            scene = ResourceLoader.Load<PackedScene>(scenePath, "", ResourceLoader.CacheMode.Reuse);
+            scene = CznRuntime.GetRunScene(scenePath);
         }
         catch (Exception ex)
         {
@@ -156,7 +143,6 @@ public static class MeiLinVfxHelper
             return null;
         }
 
-        SeedScene(scenePath, scene);
         return scene;
     }
 

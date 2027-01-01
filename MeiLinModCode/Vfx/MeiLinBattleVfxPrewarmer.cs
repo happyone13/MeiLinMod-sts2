@@ -64,6 +64,10 @@ public static class MeiLinBattleVfxPrewarmer
                 if (!IsCurrent(room, generation))
                     return;
 
+                // Deep warmup must never switch to blocking playback after the wait budget.
+                if (!MeiLinVfxHelper.IsSceneCached(scenePath))
+                    continue;
+
                 Node2D? instance = MeiLinVfxHelper.PlayComposite(
                     scenePath,
                     room.CombatVfxContainer,

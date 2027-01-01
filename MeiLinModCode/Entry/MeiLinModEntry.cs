@@ -1,3 +1,4 @@
+using cznlib.Runtime;
 using cznlib.Warmup;
 using Godot;
 using Godot.Bridge;
@@ -15,7 +16,7 @@ namespace MeiLinMod;
 public partial class MainFile : Node
 {
     public const string ModId = "MeiLinMod";
-    private static bool _characterEffectsPreloaded;
+    private static bool _portraitsPreloaded;
 
     public static MegaCrit.Sts2.Core.Logging.Logger Logger { get; } =
         new(ModId, MegaCrit.Sts2.Core.Logging.LogType.Generic);
@@ -33,12 +34,9 @@ public partial class MainFile : Node
     internal static void PreloadCharacterEffects()
     {
         if (!cznlib.Warmup.CznWarmup.Enabled) return;
-        if (_characterEffectsPreloaded)
-            return;
-        _characterEffectsPreloaded = true;
-
-        if (MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseChaosCardDynamicPortraits)
+        if (!_portraitsPreloaded && MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseChaosCardDynamicPortraits)
         {
+            _portraitsPreloaded = true;
             CznScenePrewarmer.EnqueueRange(
                 CardSpinePortraitPatch.GetDynamicPortraitScenePaths(),
                 CardSpinePortraitPatch.SeedScene);
@@ -49,20 +47,14 @@ public partial class MainFile : Node
 
         if (MeiLinSharedSettings.UltimateCinematicsEnabled)
         {
-            CznScenePrewarmer.Enqueue(MeiLinUgPresentation.ScenePath, MeiLinUgPresentation.SeedScene);
-            CznScenePrewarmer.Enqueue(MeiLinUxPresentation.ScenePath, MeiLinUxPresentation.SeedScene);
+            CznRuntime.PrewarmRunScene(MeiLinUgPresentation.ScenePath);
+            CznRuntime.PrewarmRunScene(MeiLinUxPresentation.ScenePath);
         }
 
-        CznScenePrewarmer.EnqueueRange(
-            MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths(),
-            MeiLinVfxHelper.SeedScene);
-        CznScenePrewarmer.EnqueueRange(
-            MeiLinAttackMovementController.GetPreloadScenePaths(),
-            MeiLinVfxHelper.SeedScene);
-        CznScenePrewarmer.EnqueueRange(
-            MeiLinStanceVfxController.GetPreloadScenePaths(),
-            MeiLinVfxHelper.SeedScene);
-
-        Logger.Info("[MeiLinVfx] Scheduled budgeted background VFX & dynamic portrait prewarm.");
+        foreach (var path in MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths()
+                     .Concat(MeiLinAttackMovementController.GetPreloadScenePaths())
+                     .Concat(MeiLinStanceVfxController.GetPreloadScenePaths())
+                     .Distinct(StringComparer.Ordinal))
+            CznRuntime.PrewarmRunScene(path);
     }
 }
