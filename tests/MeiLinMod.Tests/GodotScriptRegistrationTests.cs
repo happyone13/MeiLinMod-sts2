@@ -83,12 +83,26 @@ public sealed class GodotScriptRegistrationTests : CombatTestSuite
             "MeiLinRitsuMigration.Initialize();",
             "ScriptManagerBridge.LookupScriptsInAssembly(assembly);",
             "MeiLinSharedSettings.EnsureSettingsLoaded();",
-            "CardSpinePortraitPatch.PreloadDynamicPortraitScenes();",
-            "MeiLinCommandVfxCoordinator.PreloadConfiguredScenes()",
-            "MeiLinAttackMovementController.PreloadMovementEffects()",
-            "MeiLinStanceVfxController.PreloadStanceEffects()");
+            "internal static void PreloadCharacterEffects()",
+            "CardSpinePortraitPatch.GetDynamicPortraitScenePaths()",
+            "CardSpinePortraitPatch.SeedScene",
+            "CznRuntime.PrewarmRunScene(MeiLinUgPresentation.ScenePath)",
+            "CznRuntime.PrewarmRunScene(MeiLinUxPresentation.ScenePath)",
+            "MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths()",
+            "MeiLinAttackMovementController.GetPreloadScenePaths()",
+            "MeiLinStanceVfxController.GetPreloadScenePaths()",
+            "CznRuntime.PrewarmRunScene(path)");
 
-        foreach (var scenePath in DynamicPortraitScenePaths())
+        var characterSource = File.ReadAllText(RepoFile("MeiLinModCode", "Character", "MeiLinMod.cs"));
+        AssertInOrder(characterSource, "TryCreateCreatureVisuals()", "MainFile.PreloadCharacterEffects();");
+        AssertResourcePathExists(MeiLinUgPresentation.ScenePath);
+        AssertResourcePathExists(MeiLinUxPresentation.ScenePath);
+        foreach (var scenePath in CardSpinePortraitPatch.GetDynamicPortraitScenePaths())
+            AssertResourcePathExists(scenePath);
+
+        var commands = MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths().ToArray();
+        Assert.NotEmpty(commands);
+        foreach (var scenePath in commands)
             AssertResourcePathExists(scenePath);
 
         foreach (var scenePath in MeiLinAttackMovementController.GetPreloadScenePaths())
@@ -110,17 +124,10 @@ public sealed class GodotScriptRegistrationTests : CombatTestSuite
         }
     }
 
-    private static IEnumerable<string> DynamicPortraitScenePaths()
-    {
-        var field = typeof(CardSpinePortraitPatch).GetField("DynamicPortraitScenePaths", BindingFlags.NonPublic | BindingFlags.Static)
-                    ?? throw new InvalidOperationException("CardSpinePortraitPatch.DynamicPortraitScenePaths is missing.");
-
-        return Assert.IsType<string[]>(field.GetValue(null));
-    }
-
     private static void AssertResourcePathExists(string scenePath)
     {
         Assert.StartsWith("res://", scenePath, StringComparison.Ordinal);
+        Assert.True(ResourceLoader.Exists(scenePath), $"Missing in exported pack: {scenePath}");
         Assert.True(
             File.Exists(RepoFile(scenePath["res://".Length..].Split('/'))),
             $"Preload resource path points to a missing file: {scenePath}");

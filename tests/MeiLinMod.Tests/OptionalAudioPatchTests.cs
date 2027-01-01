@@ -126,7 +126,7 @@ public sealed class OptionalAudioPatchTests : CombatTestSuite
         Assert.Contains("lower.StartsWith(prefix, StringComparison.Ordinal) && !lower.Contains(\"meilin\")", serviceSource);
         Assert.Contains("key == \"meilin_attack\"", serviceSource);
         Assert.Contains("key == \"meilin_cast\"", serviceSource);
-        Assert.Contains("private const float MeiLinVoiceGain = 2f;", serviceSource);
+        Assert.Contains("private const float MeiLinVoiceGain = 2.6f;", serviceSource);
         Assert.Contains("MeiLinSharedSettings.VoiceVolume * MeiLinVoiceGain", serviceSource);
     }
 

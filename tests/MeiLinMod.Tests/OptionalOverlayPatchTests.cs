@@ -116,7 +116,7 @@ public sealed class OptionalOverlayPatchTests : CombatTestSuite
 
         Assert.Contains("[\"enter_b_idle\"] = new(\"idle_to_b_idle\", false, \"b_idle\", true)", source);
         Assert.Contains("[\"exit_b_idle\"] = new(\"b_idle_to_idle\", false, \"idle\", true)", source);
-        Assert.Contains("[\"attack_end\"] = new(\"attack_end\", false, \"b_idle_to_idle\", false, \"idle\", true)", source);
+        Assert.Contains("[\"attack_end\"] = new(\"attack_end\", false, \"idle\", true)", source);
         Assert.Contains("private const double CardPlayFocusSuppressSeconds = 2.5;", source);
         Assert.Contains("IsCurrentAnimation(creatureNode, \"b_idle\")", source);
         Assert.Contains("IsCurrentAnimation(creatureNode, \"idle_to_b_idle\")", source);
