@@ -102,7 +102,8 @@ public sealed class MeiLinTriggerAnimPatch : IPatchMethod
                 MeiLinAttackMovementController.ScheduleReturnAfterSegment(
                     caster,
                     segment.Command,
-                    isFinalSegment: segment.RemainingSegments == 0);
+                    isFinalSegment: segment.RemainingSegments == 0,
+                    hasFollowingPlay: segment.HasFollowingPlay);
             }
             else
             {

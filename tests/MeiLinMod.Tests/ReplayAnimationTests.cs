@@ -108,6 +108,7 @@ public sealed class ReplayAnimationTests : CombatTestSuite
             Plays.Add((play.Card, skip));
             if (!skip)
                 return;
+            Assert.False(MeiLinAudioService.TryPlayAttackVoice(_owner.Player));
             Task Hit(bool cinematic)
             {
                 ReplayHitCallbacks.Add(cinematic);

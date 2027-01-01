@@ -16,6 +16,7 @@ public static class MeiLinBattleAnimationService
         public Creature? Target { get; init; }
         public int RemainingSegments { get; init; }
         public bool IsFirstSegment { get; init; }
+        public bool HasFollowingPlay { get; init; }
     }
 
     private sealed class AttackState(ICombatState? combat)
@@ -24,6 +25,7 @@ public static class MeiLinBattleAnimationService
         public Creature? Target;
         public Creature? ActiveTarget;
         public int PendingHits;
+        public bool HasFollowingPlay;
         public IReadOnlyList<string> Commands = Array.Empty<string>();
         public int Index;
         public long LastSegment;
@@ -39,6 +41,7 @@ public static class MeiLinBattleAnimationService
         {
             Target = null;
             PendingHits = 0;
+            HasFollowingPlay = false;
         }
 
         public int TakeHits()
@@ -88,7 +91,10 @@ public static class MeiLinBattleAnimationService
             return For(_lastCaster).TakeHits();
     }
 
-    public static void PrepareNextAttackContext(Creature? caster, Creature? target)
+    public static void PrepareNextAttackContext(Creature? caster, Creature? target) =>
+        PrepareNextAttackContext(caster, target, hasFollowingPlay: false);
+
+    internal static void PrepareNextAttackContext(Creature? caster, Creature? target, bool hasFollowingPlay)
     {
         lock (Sync)
         {
@@ -97,6 +103,7 @@ public static class MeiLinBattleAnimationService
             state.Abort();
             if (!ReferenceEquals(state.Target, target)) state.PendingHits = 0;
             state.Target = target;
+            state.HasFollowingPlay = hasFollowingPlay;
             _lastCaster = caster;
             if (caster != null)
             {
@@ -175,7 +182,7 @@ public static class MeiLinBattleAnimationService
             if (state.Index >= state.Commands.Count || now - state.LastSegment >= 10_000)
             {
                 int hits = state.TakeHits();
-                bool second = hits == 1 && MeiLinAttackMovementController.ConsumeNextChainClipUsesSecond(caster);
+                bool second = MeiLinAttackMovementController.ConsumeNextChainClipUsesSecond(caster);
                 state.ActiveTarget = state.Target;
                 state.Commands = BuildAttackCommands(hits, second);
                 state.Index = 0;
@@ -188,7 +195,8 @@ public static class MeiLinBattleAnimationService
                 Command = state.Commands[index],
                 Target = ValidateTargetInCombat(state.ActiveTarget, state.Combat),
                 RemainingSegments = state.Commands.Count - state.Index,
-                IsFirstSegment = index == 0
+                IsFirstSegment = index == 0,
+                HasFollowingPlay = state.HasFollowingPlay
             };
         }
     }

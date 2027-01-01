@@ -72,7 +72,7 @@ public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, 
         {
             if (Type == CardType.Attack && SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant)
             {
-                MeiLinBattleAnimationService.PrepareNextAttackContext(Owner.Creature, cardPlay.Target);
+                MeiLinBattleAnimationService.PrepareNextAttackContext(Owner.Creature, cardPlay.Target, !cardPlay.IsLastInSeries);
                 MeiLinAttackMovementController.NotifyAttackCardStarting(Owner.Creature, cardPlay.Target);
             }
             return;
@@ -109,7 +109,7 @@ public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, 
 
         if (Type == CardType.Attack)
         {
-            MeiLinBattleAnimationService.PrepareNextAttackContext(Owner.Creature, cardPlay.Target);
+            MeiLinBattleAnimationService.PrepareNextAttackContext(Owner.Creature, cardPlay.Target, !cardPlay.IsLastInSeries);
             MeiLinAttackMovementController.NotifyAttackCardStarting(Owner.Creature, cardPlay.Target);
             return;
         }

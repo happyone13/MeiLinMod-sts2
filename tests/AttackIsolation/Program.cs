@@ -44,6 +44,23 @@ Segment(b, left, "attack_play2", 0, true);
 b.StartWithSecond = false;
 Console.WriteLine("PASS scoped hit count, cancellation, replacement and chained single hit");
 
+foreach (bool next in new[] { true, true, false })
+{
+    Animation.PrepareNextAttackContext(a, left, next);
+    var segment = Animation.ConsumeNextAttackSegment(a);
+    if (segment.HasFollowingPlay != next || segment.Command != (a.StartWithSecond ? "attack_play2" : "attack_play1"))
+        throw new InvalidOperationException("Replay lost its continuation or alternating swing");
+    a.StartWithSecond = segment.Command == "attack_play1";
+}
+Animation.PrepareNextAttackContext(a, left);
+Animation.PrepareNextAttackHits(a, 4);
+Segment(a, left, "attack_play2", 3, true);
+Segment(a, left, "attack_play1", 2, false);
+Segment(a, left, "attack_play2", 1, false);
+Segment(a, left, "u2_attack_play", 0, false);
+a.StartWithSecond = false;
+Console.WriteLine("PASS same-card 1/2/1 into multi-hit 2/1/2 and finisher");
+
 Animation.PrepareNextAttackContext(a, left);
 Animation.PrepareNextAttackHits(a, 2);
 Animation.PrepareNextAttackContext(b, right);

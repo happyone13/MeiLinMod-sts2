@@ -111,7 +111,7 @@ public static class MeiLinAttackMovementController
         if (card!.Type == CardType.Attack &&
             SaveManager.Instance.PrefsSave.FastMode != FastModeType.Instant)
         {
-            MeiLinBattleAnimationService.PrepareNextAttackContext(caster, evt.CardPlay!.Target);
+            MeiLinBattleAnimationService.PrepareNextAttackContext(caster, evt.CardPlay!.Target, !evt.CardPlay.IsLastInSeries);
             NotifyAttackCardStarting(caster, evt.CardPlay.Target);
         }
         else
@@ -366,7 +366,11 @@ public static class MeiLinAttackMovementController
             });
     }
 
-    public static void ScheduleReturnAfterSegment(Creature caster, string commandName, bool isFinalSegment)
+    public static void ScheduleReturnAfterSegment(Creature caster, string commandName, bool isFinalSegment) =>
+        ScheduleReturnAfterSegment(caster, commandName, isFinalSegment, hasFollowingPlay: false);
+
+    internal static void ScheduleReturnAfterSegment(Creature caster, string commandName, bool isFinalSegment,
+        bool hasFollowingPlay)
     {
         var session = Sessions.GetOrCreateValue(caster);
         if (!session.Teleported)
@@ -394,6 +398,10 @@ public static class MeiLinAttackMovementController
             return;
         }
 
+        // A replay runs inside OnPlayWrapper, without a second entry in the action queue.
+        // Keep the same bounded return waiter in case the next play fizzles.
+        if (hasFollowingPlay && session.CurrentTarget is { IsAlive: true })
+            session.PendingAttackRequested = true;
         session.Chain.Begin();
         var finalVersion = session.Version;
         var finalHold = MathF.Max(MinimumFinalReturnHoldSeconds, scaledPlayDuration + ReturnPadSeconds * pace);
@@ -756,7 +764,7 @@ public static class MeiLinAttackMovementController
 
     private static CznQueuedActionKind NextAction(Creature caster, MovementSession session)
     {
-        if (session.PendingAttackRequested)
+        if (session.PendingAttackRequested && session.CurrentTarget is { IsAlive: true })
             return CznQueuedActionKind.LocalAttack;
 
         try

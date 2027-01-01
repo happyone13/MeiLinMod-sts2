@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using cznlib.Audio;
 using Godot;
 using MeiLinMod.MeiLinModCode.Mechanics.Settings;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -8,10 +9,6 @@ namespace MeiLinMod.MeiLinModCode.Services;
 
 public static class MeiLinAudioService
 {
-    private const float MeiLinVoiceGain = 2.6f;
-    private const float UltimateVoiceScale = 0.28f;
-    private const float UltimateEffectScale = 0.16f;
-
     private static readonly string[] FmodPrefixes = ["event:/", "snapshot:/", "bus:/", "vca:/", "parameter:/"];
 
     private static readonly string[] AttackPool =
@@ -115,7 +112,7 @@ public static class MeiLinAudioService
 
     public static bool TryPlayAttackVoice(Player? player = null, float linearVolume = 1f)
     {
-        if (!IsMeiLinPlayer(player))
+        if (!IsMeiLinPlayer(player) || MeiLinReplayVisuals.ShouldSkip(player?.Creature))
             return false;
 
         return TryPlay(PickRandom(AttackPool), linearVolume);
@@ -137,22 +134,22 @@ public static class MeiLinAudioService
 
     public static bool TryPlayUgAttackVoice(Player? player = null, float linearVolume = 1f)
     {
-        return IsMeiLinPlayer(player) && TryPlay(UgVoicePath, linearVolume * UltimateVoiceScale);
+        return IsMeiLinPlayer(player) && TryPlay(UgVoicePath, linearVolume);
     }
 
     public static bool TryPlayUgAttackSound(Player? player = null, float linearVolume = 1f)
     {
-        return IsMeiLinPlayer(player) && TryPlay(UgSoundPath, linearVolume * UltimateEffectScale);
+        return IsMeiLinPlayer(player) && TryPlay(UgSoundPath, linearVolume);
     }
 
     public static bool TryPlayUxVoice(Player? player = null, float linearVolume = 1f)
     {
-        return IsMeiLinPlayer(player) && TryPlay(UxVoicePath, linearVolume * UltimateVoiceScale);
+        return IsMeiLinPlayer(player) && TryPlay(UxVoicePath, linearVolume);
     }
 
     public static bool TryPlayUxSound(Player? player = null, float linearVolume = 1f)
     {
-        return IsMeiLinPlayer(player) && TryPlay(UxSoundPath, linearVolume * UltimateEffectScale);
+        return IsMeiLinPlayer(player) && TryPlay(UxSoundPath, linearVolume);
     }
 
     public static void SuppressNextDefaultAttackSfx(Player? player = null)
@@ -251,7 +248,7 @@ public static class MeiLinAudioService
         {
             Name = $"MeiLinSfx_{++_playerCounter}",
             Stream = stream,
-            VolumeDb = LinearToDb(linearVolume * MeiLinSharedSettings.VoiceVolume * MeiLinVoiceGain)
+            VolumeLinear = CznAudioMix.GameSfx(linearVolume * MeiLinSharedSettings.VoiceVolume, TrimDb(resourcePath))
         };
 
         host.AddChild(player);
@@ -292,13 +289,22 @@ public static class MeiLinAudioService
         return pool[index];
     }
 
-    private static float LinearToDb(float linearVolume)
+    // Trim in dB at the shared slider's default 0.8, measured after Godot import.
+    private static float TrimDb(string path) => path switch
     {
-        if (linearVolume <= 0f)
-            return -80f;
-
-        return Mathf.LinearToDb(Mathf.Max(linearVolume, 0.0001f));
-    }
+        SelectPath => 10.5f,
+        DiePath => 7.5f,
+        UgVoicePath or UxVoicePath => -7f,
+        UgSoundPath => -11f,
+        UxSoundPath => -10f,
+        "res://MeiLinMod/sound/meilin_attack1.mp3" => 7.5f,
+        "res://MeiLinMod/sound/meilin_attack2.mp3" => 11f,
+        "res://MeiLinMod/sound/meilin_attack3.mp3" => 10f,
+        _ when path.StartsWith("res://MeiLinMod/sound/meilin_cast", StringComparison.Ordinal) => -2.5f,
+        _ when path.StartsWith("res://MeiLinMod/sound/gloomy_monsters/", StringComparison.Ordinal) => -10f,
+        _ when path.StartsWith("res://MeiLinMod/sound/", StringComparison.Ordinal) => 6f,
+        _ => 0f
+    };
 
     private static bool IsMeiLinPlayer(Player? player)
     {
