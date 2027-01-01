@@ -1,3 +1,4 @@
+using cznlib.Runtime;
 using cznlib.Warmup;
 using System.Diagnostics;
 using Godot;
@@ -74,8 +75,8 @@ public static class MeiLinBattleVfxPrewarmer
                     continue;
                 }
 
-                var lease = OneShotVfxPool.Find(instance);
-                int instanceGeneration = lease?.Generation ?? 0;
+                var lease = CznOneShotVfxPool.Find(instance);
+                long instanceGeneration = lease?.Generation ?? 0;
                 try
                 {
                     instance.Modulate = new Color(1f, 1f, 1f, WarmAlpha);

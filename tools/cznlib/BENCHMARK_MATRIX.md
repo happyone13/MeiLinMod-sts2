@@ -50,7 +50,7 @@ python tools/cznlib/benchmark_matrix.py aggregate `
 
 `wired` 表示代码已接线。采样窗口覆盖皮肤回调，可能包括冷却或瞬间模式跳过演出的情况。只录入实际播出的首次演出，采集前开启 `CznBenchmark.Enabled`，同一观察点调用 `CznDebug.DumpResourceSnapshot()`。独立冷启动各用唯一 session。同一 session 多个 run_id 或元数据与快照冲突时按无效处理。
 
-`CZNLIB_WARMUP`、`CZNLIB_SPINE_BATCH` 和 `CZNLIB_BENCHMARK` 接受 `on/off`。旧开关仍有优先权，`CZN_DISABLE_WARMUP=1` 关闭公共预热，`CZN_DISABLE_SPINE_BATCH=1` 关闭合批，另需核对 `DAHLIA_DISABLE_SPINE_BATCH`。合批需要显式进入 `CznSpineBatcher` 的升级路径，原生 `SpineSprite` 带自定义脚本、依赖骨槽节点或加载失败时可能跳过。梅玲的本地池、友纪 `AcquireNativeVfx` 和两个自定义皮肤没有直接申请升级。四套均保留 `condition_unverified`，记录 `cznlib.spine_batch` 的 `upgraded/skipped/failed` 增量，并隔离其他 Mod 进行归因。仅切换开关无法证明合批命中。
+`CZNLIB_WARMUP`、`CZNLIB_SPINE_BATCH` 和 `CZNLIB_BENCHMARK` 接受 `on/off`。旧开关仍有优先权，`CZN_DISABLE_WARMUP=1` 关闭公共预热，`CZN_DISABLE_SPINE_BATCH=1` 关闭合批，另需核对 `DAHLIA_DISABLE_SPINE_BATCH`。合批需要显式进入 `CznSpineBatcher` 的升级路径，原生 `SpineSprite` 带自定义脚本、依赖骨槽节点或加载失败时可能跳过。梅玲与友纪的 `CznOneShotVfxPool` 保留原生节点，两个自定义皮肤也没有直接申请升级。四套均保留 `condition_unverified`，记录 `cznlib.spine_batch` 的 `upgraded/skipped/failed` 增量，并隔离其他 Mod 进行归因。仅切换开关无法证明合批命中。
 
 ## 汇总规则
 

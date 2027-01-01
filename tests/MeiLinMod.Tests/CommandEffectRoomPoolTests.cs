@@ -13,9 +13,9 @@ public sealed class CommandEffectRoomPoolTests : CombatTestSuite
 {
     private const string Smoke = "res://MeiLinMod/scenes/vfx/generated/attack_play1/meirin_attack_play1_root.tscn";
     private const string Hit = "res://MeiLinMod/scenes/vfx/generated/common/meirin_attack_play_target.tscn";
-    private const BindingFlags Internal = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-    private static readonly Type Pool = typeof(MeiLinVfxHelper).Assembly.GetType(
-        "MeiLinMod.MeiLinModCode.Vfx.OneShotVfxPool", true)!;
+    private const BindingFlags Internal = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+    private static readonly Type Pool = AppDomain.CurrentDomain.GetAssemblies()
+        .Single(a => a.GetName().Name == "cznlib").GetType("cznlib.Runtime.CznOneShotVfxPool", true)!;
 
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<CharacterModel>().AddEnemy<BigDummy>().WithSeed("command-effect-room-pool");
@@ -32,7 +32,7 @@ public sealed class CommandEffectRoomPoolTests : CombatTestSuite
             var warm = MeiLinVfxHelper.PlayComposite(Smoke, room, Vector2.Zero)!;
             warm.Modulate = new Color(1, 1, 1, 0.001f);
             await Wait(0.02);
-            int warmGeneration = Generation(warm);
+            long warmGeneration = Generation(warm);
             Return(warm, warmGeneration);
 
             var oldCommand = AddNode(room);
@@ -47,7 +47,7 @@ public sealed class CommandEffectRoomPoolTests : CombatTestSuite
             Assert.Equal(Vector2.One * 2.5f, first.Scale);
             Assert.Equal(4, first.ZIndex);
             Assert.Equal(Colors.White, first.Modulate);
-            int firstGeneration = Generation(first);
+            long firstGeneration = Generation(first);
             first.Rotation = 0.7f;
             first.AddChild(new MeiLinFollowCreatureVfx());
             await Until(() => first.GetParent() == room && !first.Visible);
@@ -153,13 +153,13 @@ public sealed class CommandEffectRoomPoolTests : CombatTestSuite
 
     private static object Lease(Node2D root) => Pool.GetMethod("Find", Internal)!.Invoke(null, [root])!;
 
-    private static int Generation(Node2D root)
+    private static long Generation(Node2D root)
     {
         var lease = Lease(root);
-        return (int)lease.GetType().GetProperty("Generation", Internal)!.GetValue(lease)!;
+        return (long)lease.GetType().GetProperty("Generation", Internal)!.GetValue(lease)!;
     }
 
-    private static void Return(Node2D root, int generation)
+    private static void Return(Node2D root, long generation)
     {
         var lease = Lease(root);
         lease.GetType().GetMethod("Return", Internal)!.Invoke(lease, [generation]);

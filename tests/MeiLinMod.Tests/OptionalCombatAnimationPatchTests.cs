@@ -87,9 +87,10 @@ public sealed class OptionalCombatAnimationPatchTests : CombatTestSuite
 
         var source = File.ReadAllText(RepoFile("MeiLinModCode", "Vfx", "MeiLinAttackMovementController.cs"));
 
-        Assert.Contains("CznCombatMotion.WaitForReturnAsync", source);
+        Assert.Contains("session.Chain.TryBeginReturnAsync(version,", source);
         Assert.Contains("CznCombatQueue.ClassifyReady(queueSet.GetReadyAction(), caster.Player?.NetId)", source);
-        Assert.Contains("CznCombatQueue.ShouldDeferReturn(kind)", source);
+        Assert.Contains("session.Chain.Cancel();", source);
+        Assert.Contains("return CznQueuedActionKind.LocalAttack;", source);
         Assert.Contains("scaledPlayDuration + AbandonedSegmentReturnPadSeconds * pace", source);
         Assert.Contains("interruptedCommandName: commandName", source);
         Assert.Contains("MeiLinBattleAnimationService.AbortActiveAttack(caster)", source);

@@ -55,7 +55,8 @@ public static class MeiLinAttackMovementController
         public float OriginalAlpha = 1f;
         public readonly CznCombatMotion Motion = new();
         public Node2D? OriginModel;
-        public int Version;
+        public readonly CznAttackSession Chain = new();
+        public int Version => Chain.CurrentId;
     }
 
     private static readonly ConditionalWeakTable<Creature, MovementSession> Sessions = new();
@@ -168,7 +169,7 @@ public static class MeiLinAttackMovementController
         CznBenchmarkRuntime.MarkCombatAction();
         session.PendingAttackRequested = true;
         session.Returning = false;
-        session.Version++;
+        session.Chain.Begin();
         var pace = MathF.Max(0.2f, GetPaceMultiplier());
         StartPositionLock(caster, session.Version, session.AttackGlobalPosition, PositionLockSeconds * pace);
     }
@@ -181,7 +182,7 @@ public static class MeiLinAttackMovementController
         MeiLinBattleAnimationService.AbortActiveAttack(caster);
         session.PendingAttackRequested = false;
         session.Returning = true;
-        session.Version++;
+        session.Chain.Begin();
 
         var room = NCombatRoom.Instance;
         NCreature? casterNode = null;
@@ -269,7 +270,7 @@ public static class MeiLinAttackMovementController
         {
             CancelActiveTween(session);
             session.PendingAttackRequested = false;
-            session.Version++;
+            session.Chain.Begin();
             model.GlobalPosition = session.AttackGlobalPosition;
             StartPositionLock(caster, session.Version, session.AttackGlobalPosition, PositionLockSeconds * pace);
             return;
@@ -284,7 +285,7 @@ public static class MeiLinAttackMovementController
             session.PendingAttackRequested = false;
             session.CurrentTarget = target;
             session.AttackGlobalPosition = planned;
-            session.Version++;
+            session.Chain.Begin();
             StartPositionLock(caster, session.Version, planned, PositionLockSeconds * pace);
             return;
         }
@@ -301,7 +302,7 @@ public static class MeiLinAttackMovementController
         session.AttackGlobalPosition = planned;
         if (!wasAlreadyOut)
             session.NextChainUsesSecondClip = true;
-        session.Version++;
+        session.Chain.Begin();
         var version = session.Version;
 
         MainFile.Logger.Info($"[MeiLinMove] Dash to target. origin={session.OriginGlobalPosition}, targetFoot={targetFoot}, planned={planned}, chainedTargetSwitch={wasAlreadyOut}, pace={pace:0.##}");
@@ -340,7 +341,7 @@ public static class MeiLinAttackMovementController
 
         if (!isFinalSegment)
         {
-            session.Version++;
+            session.Chain.Begin();
             var version = session.Version;
             var abandonedHold = scaledPlayDuration + AbandonedSegmentReturnPadSeconds * pace;
             StartPositionLock(caster, version, session.AttackGlobalPosition, abandonedHold + 0.1f);
@@ -352,7 +353,7 @@ public static class MeiLinAttackMovementController
             return;
         }
 
-        session.Version++;
+        session.Chain.Begin();
         var finalVersion = session.Version;
         var finalHold = MathF.Max(MinimumFinalReturnHoldSeconds, scaledPlayDuration + ReturnPadSeconds * pace);
         StartPositionLock(caster, finalVersion, session.AttackGlobalPosition, finalHold + 0.05f);
@@ -367,7 +368,7 @@ public static class MeiLinAttackMovementController
         if (!Sessions.TryGetValue(caster, out var session) || !session.Teleported)
             return;
 
-        session.Version++;
+        session.Chain.Begin();
         _ = ReturnAfterDelayAsync(caster, session.Version, delaySeconds, interruptedCommandName);
     }
 
@@ -392,10 +393,10 @@ public static class MeiLinAttackMovementController
 
             // If another attack card is already queued in ActionQueueSet (or starting), hold position
             // so MeiLin chains directly into the next attack instead of teleporting back and forth.
-            var canReturn = await CznCombatMotion.WaitForReturnAsync(
+            var canReturn = await session.Chain.TryBeginReturnAsync(version,
                 MaxChainDeferSeconds, ChainDeferStepSeconds,
-                () => session.Teleported && session.Version == version && ReferenceEquals(session.CombatState, caster.CombatState),
-                () => ShouldDeferReturnForQueuedAttack(caster, session),
+                () => session.Teleported && ReferenceEquals(session.CombatState, caster.CombatState),
+                () => NextAction(caster, session),
                 async step =>
                 {
                     StartPositionLock(caster, version, session.AttackGlobalPosition, step + 0.05f);
@@ -721,23 +722,22 @@ public static class MeiLinAttackMovementController
     internal static Node2D GetModelRoot(NCreature creatureNode) =>
         creatureNode.Visuals.GetNodeOrNull<Node2D>("ModelRoot") ?? creatureNode.Body;
 
-    private static bool ShouldDeferReturnForQueuedAttack(Creature caster, MovementSession session)
+    private static CznQueuedActionKind NextAction(Creature caster, MovementSession session)
     {
         if (session.PendingAttackRequested)
-            return true;
+            return CznQueuedActionKind.LocalAttack;
 
         try
         {
             var queueSet = RunManager.Instance?.ActionQueueSet;
             if (queueSet == null || queueSet.IsEmpty)
-                return false;
+                return CznQueuedActionKind.None;
 
-            var kind = CznCombatQueue.ClassifyReady(queueSet.GetReadyAction(), caster.Player?.NetId);
-            return CznCombatQueue.ShouldDeferReturn(kind);
+            return CznCombatQueue.ClassifyReady(queueSet.GetReadyAction(), caster.Player?.NetId);
         }
         catch
         {
-            return false;
+            return CznQueuedActionKind.Unknown;
         }
     }
 
@@ -758,6 +758,6 @@ public static class MeiLinAttackMovementController
         session.OriginalZAsRelative = true;
         session.HasOriginalAlpha = false;
         session.OriginalAlpha = 1f;
-        session.Version++;
+        session.Chain.Cancel();
     }
 }

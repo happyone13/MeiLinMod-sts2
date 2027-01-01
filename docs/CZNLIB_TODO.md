@@ -2,19 +2,25 @@
 
 三个仓库使用 `feat/cznlib-combat-motion`。梅玲基于 `public_beta` 的 `ef901af5` 及 0.115 提交 `bb9b3d7a`，友纪从 `feat/lin-skin` 的 `bc6a634` 接入，cznlib 从 `master` 的 `63545af` 开始。Dahlia `08d9278` 仅作兼容性参考。
 
-作者已实测通过上一版。1.2.0 是后续迁移，游戏内回归仍待执行。完整清单见 [DevEco 任务单](CZNLIB_DEVECO_NIGHT.md)。
+作者实测通过的是早期基线。当前整合包使用 cznlib 1.3.0，游戏内回归仍待执行。完整清单见 [DevEco 任务单](CZNLIB_DEVECO_NIGHT.md)。
 
-## 1.2.0 复核与下一步
+## 1.3.0 进度与下一步
+
+- [x] F2 两角色使用 `CznOneShotVfxPool`，移除各自的池。梅玲预热挂在房间，播放挂在招式节点，原生回调结束后延迟移回房间。旧代次、重叠、销毁和退局已用 Godot 探针核对。
+- [x] F4 `CznAttackSession` 统一检查新旧请求和收招权。梅玲只等同玩家攻击。友纪统一动画完成、计时与普通攻击归位，离房取消事件和胜利回调，连续 U2 保留待归位信息。凛按模型管理移动，千鹤在现有全局动画锁下保留三类牌续接。修复 0.3 秒按 0.1 秒等待会调用四次的浮点余量问题。
+- [ ] 先做友纪近战接连续 U2、换目标、胜利前切房，梅玲连击中断与多层烟雾重叠，凛父节点移动，千鹤跨玩家交错的实机回归。千鹤仍需验证多玩家同时使用该皮肤的情况。
+- [ ] F5 继续统一 UG/UX 舞台清理与音效时间轴。F1、F3 的帧耗时和内存采样尚未完成。原生 Spine 保留原有信号，不自动合批，默认开关未变。
+
+## 1.2.0 历史记录
 
 - [x] A4 的[性能矩阵](../tools/cznlib/BENCHMARK_MATRIX.md)覆盖四套角色或皮肤、UG/UX、预热与合批开关，每组 3 次独立冷启动，共 96 格。已验证合成样本和冲突处理，实测数据尚未录入。
 - [x] D1 由 132 增至 136 项单测。新增 `TimeoutAndLateSignalAreIsolatedForActorsSharingRequestNumbers`、`TimedOutProtectedLeaseCannotExtendOrReleaseTheNextAction`、`ClearingPoolsDoesNotReuseGenerationsOrInvalidateOtherObjects`、`SamplingResetDiscardsPreviousFrameAndReopensFirstCinematic`。
 - [x] D2 探针覆盖首帧中断、父节点退出、租用代次、预热取消和两类缓存。D3 开发指南位于 `cznlib/docs/zh-cn/guide/character-runtime.md`。
 - [x] 两角色使用 `CznCinematicFirstDraw` 和 `CznScenePrewarmer`。友纪原生特效由 `AcquireNativeVfx` 分池复用，角色保留原生信号和粒子清理。
-- [ ] 优先验证友纪瞬移和 U2 连击、换肤中断与切房，随后处理梅玲 `RentForPlayback` 的归属父节点与播放父节点分离。保留双方的结算和时间轴。
 
 ## 已完成
 
-- [x] 梅玲和友纪只构建 STS2 0.115，强制依赖 cznlib 1.2.0 与 RitsuLib 0.6.26。角色项目直接引用同级前置源码。前置的 DLL、Spine DLL 与 PCK 独立部署。
+- [x] 梅玲和友纪只构建 STS2 0.115，强制依赖 cznlib 1.3.0 与 RitsuLib 0.6.26。角色项目直接引用同级前置源码。前置的 DLL、Spine DLL 与 PCK 独立部署。
 - [x] 梅玲保留 170 距离、原倍速与瞬间模式，接入冲刺、同玩家攻击续接、动作抢占与死亡清理。角色保留伤害结算与时间轴。
 - [x] 友纪接入瞬移锚点、命中等待及超时隔离。当前 `chaos_yuki.skel` 事件数为 0，U3 准备结束时补放起跳特效。凛用局部坐标归位。千鹤按施法者判断攻击、技能与能力续接，有等待上限。
 - [x] 友纪、凛、千鹤和外部皮肤统一按档案恢复。资源缺失时保留偏好，激活异常时回滚。保留外部注册回调和 Dahlia 调用的特效池旧签名。支持 NCard 单实例预览。
@@ -50,6 +56,14 @@ godot --headless --path ../cznlib --fixed-fps 60 --quit-after 240 res://tools/go
 ```
 
 探针使用 Godot 4.5.1 Mono，输出应含 `CombatMotion PASS`。验证后重新构建不含探针的 cznlib 用于打包。诊断环境变量为 `CZNLIB_WARMUP`、`CZNLIB_SPINE_BATCH`、`CZNLIB_BENCHMARK`，默认依次为开、开、关。
+
+## 2027-01-01 验证记录 · 1.3.0
+
+配套提交为 cznlib `63cdfe7`、友纪 `ef4f0c1`。库测试 147 项通过，含 DevEco CLI 新增的 10 项与两个回调同时尝试收招的补充用例。两角色 TestTheSpire 工程均编译通过，友纪保留 17 条既有警告。使用模拟的延迟队列独立验证友纪胜利回调在房间退出前后正确失效。皮肤包 13 个路径通过，缺失路径负例及性能矩阵工具自测通过。
+
+Godot 4.5.1 Mono 挂载两角色新包，无头一次及 OpenGL 三轮各 8 个通过标记。检查两角色 UG/UX 开场和中断、友纪原生特效、梅玲双层烟雾在不同招式节点连续播放、池和移动探针。未启动游戏或运行游戏内 TestTheSpire，未测联机、完整演出和性能收益。
+
+本机 `tmp/czn-phase3/` 保留 `probe.log`、`gpu-13.log` 至 `gpu-15.log`、五张截图及 `package.log`。`cznlib-130.zip` 内 11 个文件已逐项比对 SHA-256，常规 DLL 不含探针，包外另需 RitsuLib 0.6.26。未覆盖游戏目录。
 
 ## 2027-01-01 验证记录 · 1.2.0
 

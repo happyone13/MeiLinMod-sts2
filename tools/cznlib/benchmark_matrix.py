@@ -64,9 +64,9 @@ SKIN_CAPABILITIES = {
     }
     for name, entry, combo, note in (
         ("meilin", "MeiLinPresentation.BeginCinematic -> CznActionLease(Cinematic)",
-         "MeiLinAttackMovementController", "Local RentForPlayback does not request conversion."),
+         "MeiLinAttackMovementController", "CznOneShotVfxPool.RentForPlayback keeps native SpineSprite."),
         ("yuki", "YukiUgPresentation / YukiUxPresentation -> BeginCinematic",
-         "YukiMeleeTeleportAttackPatch", "AcquireNativeVfx intentionally keeps native SpineSprite."),
+         "YukiMeleeTeleportAttackPatch", "CznOneShotVfxPool.Rent keeps native SpineSprite."),
         ("lin", "YukiUgPresentation / YukiUxPresentation -> BeginCinematic -> LinUgAttack / LinUxAttack",
          "LinCloseCombatMotion", "Custom handler, no direct upgrade call in the skin."),
         ("chizuru", "YukiUgPresentation / YukiUxPresentation -> BeginCinematic -> ChizuruSkin",

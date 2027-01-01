@@ -101,7 +101,7 @@ public static class MeiLinVfxHelper
         Node2D root;
         try
         {
-            root = OneShotVfxPool.RentForPlayback(home, parent, scenePath + "|" + animationName, scene).Root;
+            root = CznOneShotVfxPool.RentForPlayback(home, parent, scenePath + "|" + animationName, scene, RemoveFollowers).Root;
             root.GlobalPosition = globalPosition;
             root.Scale *= new Vector2(uniformScale, uniformScale);
             if (zIndex.HasValue)
@@ -115,6 +115,17 @@ public static class MeiLinVfxHelper
 
         PlaySpinesAndAutoFree(root, animationName);
         return root;
+    }
+
+    private static void RemoveFollowers(Node2D root)
+    {
+        // TreeExiting can run while the parent is busy removing children.
+        foreach (var child in root.GetChildren())
+            if (child is MeiLinFollowCreatureVfx follow && !follow.IsQueuedForDeletion())
+            {
+                follow.SetProcess(false);
+                follow.QueueFree();
+            }
     }
 
     private static PackedScene? GetOrLoadScene(string scenePath)
@@ -175,8 +186,8 @@ public static class MeiLinVfxHelper
         if (!GodotObject.IsInstanceValid(root))
             return;
 
-        var lease = OneShotVfxPool.Find(root);
-        int generation = lease?.Generation ?? 0;
+        var lease = CznOneShotVfxPool.Find(root);
+        long generation = lease?.Generation ?? 0;
         bool IsCurrent() => lease?.IsCurrent(generation) ?? GodotObject.IsInstanceValid(root);
         var nodes = lease?.Nodes ?? CollectNodes(root);
         HideDelayedNodes(nodes);
@@ -185,12 +196,13 @@ public static class MeiLinVfxHelper
         var spineNodes = lease?.Spines;
         if (spineNodes == null)
         {
-            spineNodes = new List<(Node Node, MegaSprite Sprite)>();
+            var discovered = new List<(Node Node, MegaSprite Sprite)>();
+            spineNodes = discovered;
             for (int i = 0; i < nodes.Count; i++)
             {
                 var node = nodes[i];
                 if (node.IsClass(SpineSpriteClass))
-                    spineNodes.Add((node, new MegaSprite(node)));
+                    discovered.Add((node, new MegaSprite(node)));
             }
         }
         foreach (var (node, sprite) in spineNodes)
@@ -274,7 +286,7 @@ public static class MeiLinVfxHelper
                     {
                         var callback = Callable.From<GodotObject, GodotObject, GodotObject>((_, _, _) => CompleteSprite());
                         if (lease != null)
-                            lease.Connect(sprite, callback);
+                            lease.Connect(generation, node, sprite, callback);
                         else
                             sprite.ConnectAnimationCompleted(callback);
                         sprite.GetAnimationState().SetAnimation(pair.AnimationName, loop: false);
@@ -320,7 +332,7 @@ public static class MeiLinVfxHelper
         return result;
     }
 
-    private static float EstimateParticleDuration(List<Node> nodes)
+    private static float EstimateParticleDuration(IReadOnlyList<Node> nodes)
     {
         bool hasParticles = false;
         var max = 0f;
@@ -360,7 +372,7 @@ public static class MeiLinVfxHelper
         return null;
     }
 
-    private static void HideDelayedNodes(List<Node> nodes)
+    private static void HideDelayedNodes(IReadOnlyList<Node> nodes)
     {
         foreach (var node in nodes)
         {
