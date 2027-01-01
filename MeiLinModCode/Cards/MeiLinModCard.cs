@@ -55,10 +55,11 @@ public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, 
 
     protected void PrepareAttackAnimation(int hitCount = 1)
     {
-        if (MeiLinReplayVisuals.ShouldSkip(Owner?.Creature))
+        if (Owner?.Creature is not { } caster || MeiLinReplayVisuals.ShouldSkip(caster) ||
+            SaveManager.Instance.PrefsSave.FastMode == FastModeType.Instant)
             return;
 
-        MeiLinBattleAnimationService.PrepareNextAttackHits(hitCount);
+        MeiLinBattleAnimationService.PrepareNextAttackHits(caster, hitCount);
     }
 
     public override async Task BeforeCardPlayed(CardPlay cardPlay)

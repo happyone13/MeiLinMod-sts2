@@ -138,6 +138,7 @@ public static class MeiLinAttackMovementController
 
     internal static void CancelMovement(Creature caster)
     {
+        MeiLinBattleAnimationService.ForgetActor(caster);
         if (Sessions.TryGetValue(caster, out var session))
             RestoreAndReset(session);
     }
@@ -176,10 +177,11 @@ public static class MeiLinAttackMovementController
 
     public static void ReturnImmediatelyForNonAttack(Creature? caster)
     {
-        if (caster == null || !Sessions.TryGetValue(caster, out var session) || !session.Teleported)
+        if (caster == null) return;
+        MeiLinBattleAnimationService.AbortActiveAttack(caster);
+        if (!Sessions.TryGetValue(caster, out var session) || !session.Teleported)
             return;
 
-        MeiLinBattleAnimationService.AbortActiveAttack(caster);
         session.PendingAttackRequested = false;
         session.Returning = true;
         session.Chain.Begin();

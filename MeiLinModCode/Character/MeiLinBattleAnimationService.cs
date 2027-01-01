@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
@@ -17,85 +18,122 @@ public static class MeiLinBattleAnimationService
         public bool IsFirstSegment { get; init; }
     }
 
+    private sealed class AttackState(ICombatState? combat)
+    {
+        public readonly ICombatState? Combat = combat;
+        public Creature? Target;
+        public Creature? ActiveTarget;
+        public int PendingHits;
+        public IReadOnlyList<string> Commands = Array.Empty<string>();
+        public int Index;
+        public long LastSegment;
+
+        public void Abort()
+        {
+            ActiveTarget = null;
+            Commands = Array.Empty<string>();
+            Index = 0;
+        }
+
+        public void ClearPending()
+        {
+            Target = null;
+            PendingHits = 0;
+        }
+
+        public int TakeHits()
+        {
+            int hits = Math.Max(1, PendingHits);
+            PendingHits = 0;
+            return hits;
+        }
+    }
+
     private static readonly object Sync = new();
-    private static readonly Queue<string> ActiveAttackCommands = new();
+    private static readonly ConditionalWeakTable<Creature, AttackState> Actors = new();
+    // Compatibility for callers that set hits or target without passing an actor.
+    // Production card and movement hooks always use the explicit caster.
+    private static Creature? _lastCaster;
+    private static AttackState _unbound = new(null);
 
-    private static int _pendingAttackHits;
-    private static bool _hasPendingContext;
-    private static Creature? _pendingAttackCaster;
-    private static Creature? _pendingAttackTarget;
-    private static ICombatState? _pendingCombatState;
-
-    private static Creature? _activeAttackCaster;
-    private static Creature? _activeAttackTarget;
-    private static ICombatState? _activeCombatState;
-    private static int _activeAttackTotalSegments;
-    private static DateTime _activeAttackExpiresUtc = DateTime.MinValue;
-
-    private static Creature? _lastAttackCaster;
-    private static Creature? _lastAttackTarget;
-    private static ICombatState? _lastCombatState;
+    private static AttackState For(Creature? caster)
+    {
+        if (caster == null) return _unbound;
+        if (Actors.TryGetValue(caster, out var current) && ReferenceEquals(current.Combat, caster.CombatState))
+            return current;
+        var state = new AttackState(caster.CombatState);
+        Actors.AddOrUpdate(caster, state);
+        return state;
+    }
 
     public static void PrepareNextAttackHits(int hitCount)
     {
         lock (Sync)
+            For(_lastCaster).PendingHits = Math.Max(1, hitCount);
+    }
+
+    public static void PrepareNextAttackHits(Creature caster, int hitCount)
+    {
+        ArgumentNullException.ThrowIfNull(caster);
+        lock (Sync)
         {
-            _pendingAttackHits = Math.Max(1, hitCount);
+            _lastCaster = caster;
+            For(caster).PendingHits = Math.Max(1, hitCount);
         }
     }
 
     public static int ConsumeNextAttackHits()
     {
         lock (Sync)
-        {
-            int hits = _pendingAttackHits > 0 ? _pendingAttackHits : 1;
-            _pendingAttackHits = 0;
-            return hits;
-        }
+            return For(_lastCaster).TakeHits();
     }
 
-    /// <summary>
-    /// Records the latest pending attack context (overwriting any unconsumed stale entry
-    /// from duplicate hooks or UG/UX cinematics that bypassed normal TriggerAnim).
-    /// </summary>
     public static void PrepareNextAttackContext(Creature? caster, Creature? target)
     {
         lock (Sync)
         {
-            _hasPendingContext = true;
-            _pendingAttackCaster = caster;
-            _pendingAttackTarget = target;
-            _pendingCombatState = caster?.CombatState ?? target?.CombatState;
-            _lastAttackCaster = caster;
-            _lastAttackTarget = target;
-            _lastCombatState = _pendingCombatState;
+            var state = For(caster);
+            // A new card can start before the interrupted multi-hit return timer runs.
+            state.Abort();
+            if (!ReferenceEquals(state.Target, target)) state.PendingHits = 0;
+            state.Target = target;
+            _lastCaster = caster;
+            if (caster != null)
+            {
+                // Duplicate card hooks can repeat the same context after hit preparation.
+                if (_unbound.PendingHits > 0) state.PendingHits = _unbound.PendingHits;
+                _unbound.ClearPending();
+            }
         }
     }
 
     public static void PrepareNextAttackTarget(Creature? target)
     {
         lock (Sync)
-        {
-            _hasPendingContext = true;
-            _pendingAttackTarget = target;
-            _pendingCombatState = target?.CombatState ?? _pendingCombatState;
-            _lastAttackTarget = target;
-            _lastCombatState = _pendingCombatState;
-        }
+            For(_lastCaster).Target = target;
     }
 
     public static void ClearPendingContext(Creature? caster = null)
     {
         lock (Sync)
         {
-            if (caster != null && _pendingAttackCaster != null && !ReferenceEquals(_pendingAttackCaster, caster))
-                return;
+            if (caster == null)
+            {
+                foreach (var pair in Actors)
+                    pair.Value.ClearPending();
+                _unbound = new(null);
+            }
+            else if (Actors.TryGetValue(caster, out var state))
+                state.ClearPending();
+        }
+    }
 
-            _hasPendingContext = false;
-            _pendingAttackHits = 0;
-            _pendingAttackCaster = null;
-            _pendingAttackTarget = null;
-            _pendingCombatState = null;
+    internal static void ForgetActor(Creature caster)
+    {
+        lock (Sync)
+        {
+            Actors.Remove(caster);
+            if (ReferenceEquals(_lastCaster, caster)) _lastCaster = null;
         }
     }
 
@@ -103,97 +141,54 @@ public static class MeiLinBattleAnimationService
     {
         lock (Sync)
         {
-            ActiveAttackCommands.Clear();
-            _pendingAttackHits = 0;
-            _hasPendingContext = false;
-            _pendingAttackCaster = null;
-            _pendingAttackTarget = null;
-            _pendingCombatState = null;
-            _activeAttackCaster = null;
-            _activeAttackTarget = null;
-            _activeCombatState = null;
-            _activeAttackTotalSegments = 0;
-            _activeAttackExpiresUtc = DateTime.MinValue;
-            _lastAttackCaster = null;
-            _lastAttackTarget = null;
-            _lastCombatState = null;
+            Actors.Clear();
+            _lastCaster = null;
+            _unbound = new(null);
         }
     }
 
     public static Creature? ConsumeNextAttackCaster()
     {
         lock (Sync)
-        {
-            return _hasPendingContext ? _pendingAttackCaster : _lastAttackCaster;
-        }
+            return _lastCaster;
     }
 
     public static Creature? ConsumeNextAttackTarget()
     {
         lock (Sync)
-        {
-            return _hasPendingContext ? _pendingAttackTarget : _lastAttackTarget;
-        }
+            return For(_lastCaster).Target;
     }
 
     public static AttackSegment ConsumeNextAttackSegment(Creature caster)
     {
         lock (Sync)
         {
-            var now = DateTime.UtcNow;
-            var combatState = caster.CombatState;
-
-            if (ActiveAttackCommands.Count == 0 ||
-                !ReferenceEquals(_activeAttackCaster, caster) ||
-                !ReferenceEquals(_activeCombatState, combatState) ||
-                now >= _activeAttackExpiresUtc)
+            var state = For(caster);
+            if (_lastCaster == null)
             {
-                var totalHits = _pendingAttackHits > 0 ? _pendingAttackHits : 1;
-                _pendingAttackHits = 0;
-
-                var startWithSecond = totalHits == 1 && MeiLinAttackMovementController.ConsumeNextChainClipUsesSecond(caster);
-                ActiveAttackCommands.Clear();
-                foreach (var command in BuildAttackCommands(totalHits, startWithSecond))
-                    ActiveAttackCommands.Enqueue(command);
-
-                _activeAttackTotalSegments = ActiveAttackCommands.Count;
-                _activeAttackCaster = caster;
-                _activeCombatState = combatState;
-
-                Creature? resolvedTarget = null;
-                if (_hasPendingContext && ReferenceEquals(_pendingCombatState, combatState))
-                {
-                    resolvedTarget = ValidateTargetInCombat(_pendingAttackTarget, combatState);
-                }
-                else if (ReferenceEquals(_lastCombatState, combatState))
-                {
-                    resolvedTarget = ValidateTargetInCombat(_lastAttackTarget, combatState);
-                }
-
-                _hasPendingContext = false;
-                _pendingAttackCaster = null;
-                _pendingAttackTarget = null;
-                _pendingCombatState = null;
-
-                _activeAttackTarget = resolvedTarget;
-                _lastAttackCaster = caster;
-                _lastAttackTarget = resolvedTarget;
-                _lastCombatState = combatState;
+                if (_unbound.PendingHits > 0) state.PendingHits = _unbound.TakeHits();
+                if (_unbound.Target != null) state.Target = _unbound.Target;
+                _unbound.Target = null;
+            }
+            _lastCaster = caster;
+            long now = Environment.TickCount64;
+            if (state.Index >= state.Commands.Count || now - state.LastSegment >= 10_000)
+            {
+                int hits = state.TakeHits();
+                bool second = hits == 1 && MeiLinAttackMovementController.ConsumeNextChainClipUsesSecond(caster);
+                state.ActiveTarget = state.Target;
+                state.Commands = BuildAttackCommands(hits, second);
+                state.Index = 0;
             }
 
-            _activeAttackExpiresUtc = now.AddSeconds(10);
-            var remainingBeforeDequeue = ActiveAttackCommands.Count;
-            var nextCommand = ActiveAttackCommands.Count > 0 ? ActiveAttackCommands.Dequeue() : "attack_play1";
-            var remaining = ActiveAttackCommands.Count;
-            if (remaining == 0)
-                _activeAttackExpiresUtc = now.AddSeconds(0.5);
-
+            state.LastSegment = now;
+            int index = state.Index++;
             return new AttackSegment
             {
-                Command = nextCommand,
-                Target = ValidateTargetInCombat(_activeAttackTarget, combatState),
-                RemainingSegments = remaining,
-                IsFirstSegment = remainingBeforeDequeue == _activeAttackTotalSegments
+                Command = state.Commands[index],
+                Target = ValidateTargetInCombat(state.ActiveTarget, state.Combat),
+                RemainingSegments = state.Commands.Count - state.Index,
+                IsFirstSegment = index == 0
             };
         }
     }
@@ -202,15 +197,12 @@ public static class MeiLinBattleAnimationService
     {
         lock (Sync)
         {
-            if (caster != null && !ReferenceEquals(_activeAttackCaster, caster))
-                return;
-
-            ActiveAttackCommands.Clear();
-            _activeAttackCaster = null;
-            _activeAttackTarget = null;
-            _activeCombatState = null;
-            _activeAttackTotalSegments = 0;
-            _activeAttackExpiresUtc = DateTime.MinValue;
+            if (caster == null)
+            {
+                foreach (var pair in Actors) pair.Value.Abort();
+            }
+            else if (Actors.TryGetValue(caster, out var state))
+                state.Abort();
         }
     }
 
