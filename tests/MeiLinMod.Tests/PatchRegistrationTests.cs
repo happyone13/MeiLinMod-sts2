@@ -106,7 +106,6 @@ public sealed class PatchRegistrationTests : CombatTestSuite
         Assert.Equal(
             [
                 "optional-audio",
-                "optional-card-visual",
                 "optional-combat-animation",
                 "optional-content",
                 "optional-overlay",
@@ -160,20 +159,6 @@ public sealed class PatchRegistrationTests : CombatTestSuite
                 "MerchantCharacterAnimationFallbackPatch",
                 "MerchantCharacterPlayAnimationFallbackPatch",
                 "RestSiteCharacterAnimationFallbackPatch"
-            ]);
-        AssertPatchGroup(
-            groups,
-            "optional-card-visual",
-            "optional card visuals",
-            [
-                "CardCustomAncientFrameEnterTreePatch",
-                "CardCustomAncientFrameFreedToPoolPatch",
-                "CardCustomAncientFrameReadyPatch",
-                "CardCustomAncientFrameReloadPatch",
-                "CardCustomAncientFrameUpdateVisualsPatch",
-                "CardSpinePortraitEnterTreePatch",
-                "CardSpinePortraitReloadPatch",
-                "CardSpinePortraitUpdateVisualsPatch"
             ]);
         AssertPatchGroup(
             groups,

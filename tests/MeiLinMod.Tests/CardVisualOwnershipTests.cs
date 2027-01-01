@@ -1,30 +1,49 @@
+using cznlib.Cards;
+using MegaCrit.Sts2.Core.Models;
 using Godot;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MegaCrit.Sts2.Core.Nodes.Cards;
 using MeiLinMod.MeiLinModCode.Cards;
 using MeiLinMod.MeiLinModCode.Mechanics.Settings;
-using MeiLinMod.MeiLinModCode.Patches;
 using TestTheSpire;
 using Xunit;
 using Character = MeiLinMod.MeiLinModCode.Character.MeiLinMod;
-using Frame = MeiLinMod.MeiLinModCode.Patches.CardCustomAncientFramePatch;
-using Portrait = MeiLinMod.MeiLinModCode.Patches.CardSpinePortraitPatch;
 
 namespace MeiLinMod.Tests;
 
 public sealed class CardVisualOwnershipTests : CombatTestSuite
 {
-    private const string Prefix = "MeiLinChaos";
+    private const string FacePath = "%CardContainer/" + CznCardSkinFace.FaceNodeName;
 
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) =>
         battle.Player<Character>().AddEnemy<BigDummy>().WithSeed("meilin-card-ownership");
 
     [Fact]
-    public async Task Real_card_refresh_reuses_nodes_and_hands_foreign_UI_back_before_redraw()
+    public async Task All_registered_models_have_card_local_art_and_known_dynamic_scenes()
+    {
+        await Play(await AddToHand<DefendMeilin>());
+        var types = typeof(DefendMeilin).Assembly.GetTypes().Where(t => !t.IsAbstract && (typeof(MeiLinModCard).IsAssignableFrom(t))).ToArray();
+        Assert.Equal(115, types.Length);
+        var live = new List<string>();
+        foreach (var type in types)
+        {
+            string key = ModelDb.GetId(type).Entry;
+            var choice = Assert.Single(CznCardSkinRegistry.GetChoices(key), c => c.SkinId == "MeiLinMod:base");
+            var spec = Assert.IsType<CznCardSkinSpec>(choice.Spec);
+            Assert.True(ResourceLoader.Exists(spec.StaticTexturePath!), key);
+            Assert.Equal(type == typeof(GloomyEscape), spec.StaticTexturePath!.EndsWith("/card.png"));
+            if (spec.SpineScenePath == null) continue;
+            Assert.True(ResourceLoader.Exists(spec.SpineScenePath), key);
+            live.Add(type.Name);
+        }
+        Assert.Equal(new[] { "AttackDefenseUnity", "FireDragonGem", "HuoLongJingTian", "ShengLongJiao", "XiangzuSpiritCard" }, live.OrderBy(name => name, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Shared_face_reuses_controls_updates_cost_and_returns_vanilla_card_cleanly()
     {
         await Play(await AddToHand<DefendMeilin>());
         var owned = await AddToHand<DefendMeilin>();
@@ -34,35 +53,23 @@ public sealed class CardVisualOwnershipTests : CombatTestSuite
         try
         {
             reference.Model = vanilla;
-            card.Model = vanilla;
             Refresh(reference);
-            Refresh(card);
-            AssertForeignUntouched(card, portraitFirst: true);
             card.Model = owned;
             Refresh(card);
-            var cost = card.Body.GetNode<Control>(Prefix + "CostLine");
-            var type = card.Body.GetNode<Label>(Prefix + "CategoryText");
-            var upgrade = card.Body.GetNode<Control>(Prefix + "UpgradeIcon");
-            ulong costId = cost.GetInstanceId(), typeId = type.GetInstanceId();
-            Assert.False(upgrade.Visible);
+            var face = card.GetNode<CznCardSkinFace>(FacePath);
+            Assert.True(face.Visible);
+            var cost = face.GetNode<Label>("Header/EnergyGroup/EnergyLabel");
             owned.UpgradeInternal();
             owned.EnergyCost.SetThisTurn(0);
             Refresh(card);
-            Assert.True(upgrade.Visible);
-            Assert.Equal("0", card.GetNode<Label>("%EnergyLabel").Text);
-            var energy = card.GetNode<Label>("%EnergyLabel");
-            energy.AddThemeColorOverride("font_color", Colors.Lime);
-            Frame.Apply(card);
-            var digit = card.Body.GetNode<Control>(Prefix + "CostText/CostDigit0");
-            ulong digitId = digit.GetInstanceId();
-            Frame.Apply(card);
-            Assert.Equal(digitId, card.Body.GetNode<Control>(Prefix + "CostText/CostDigit0").GetInstanceId());
-            Assert.Equal(costId, card.Body.GetNode<Control>(Prefix + "CostLine").GetInstanceId());
-            Assert.Equal(typeId, card.Body.GetNode<Label>(Prefix + "CategoryText").GetInstanceId());
-
+            Assert.Same(face, card.GetNode<CznCardSkinFace>(FacePath));
+            Assert.Same(cost, face.GetNode<Label>("Header/EnergyGroup/EnergyLabel"));
+            Assert.Equal("0", cost.Text);
+            Assert.NotEmpty(face.GetNode<Label>("Header/CategoryRow/CategoryLabel").Text);
+            Assert.NotEmpty(face.GetNode<Label>("Header/TitleLabel").Text);
             card.Model = vanilla;
             Refresh(card);
-            Assert.False(GodotObject.IsInstanceValid(cost));
+            Assert.Null(card.GetNodeOrNull<Node>(FacePath));
             Assert.Equal(reference.GetNode<TextureRect>("%Portrait").Texture, card.GetNode<TextureRect>("%Portrait").Texture);
             foreach (string path in new[] { "%TitleLabel", "%EnergyIcon", "%TypeLabel", "%Frame" })
             {
@@ -72,7 +79,6 @@ public sealed class CardVisualOwnershipTests : CombatTestSuite
                 Assert.Equal(expected.Visible, actual.Visible);
                 Assert.Equal(expected.GetIndex(), actual.GetIndex());
             }
-            AssertForeignUntouched(card, portraitFirst: false);
         }
         finally
         {
@@ -82,76 +88,39 @@ public sealed class CardVisualOwnershipTests : CombatTestSuite
     }
 
     [Fact]
-    public async Task Dynamic_portrait_reuses_only_its_own_model_and_native_pool_clear_wins()
+    public async Task Dynamic_portrait_reuses_one_viewport_and_releases_it_on_toggle_and_pool_return()
     {
         await Play(await AddToHand<DefendMeilin>());
-        var first = await AddToHand<FireDragonGem>();
-        var second = await AddToHand<FireDragonGem>();
-        var vanilla = await AddToHand<StrikeIronclad>();
+        var owned = await AddToHand<FireDragonGem>();
         var card = CreateCard();
         bool previous = MeiLinSharedSettings.DynamicCardPortraitsEnabled;
         try
         {
             MeiLinSharedSettings.SetDynamicCardPortraitsEnabled(true, persist: false);
-            var ancient = card.GetNode<TextureRect>("%AncientPortrait");
-            var foreign = new Control { Name = "OtherSkinOverlay" };
-            ancient.AddChild(foreign);
-            card.Model = first;
+            card.Model = owned;
             Refresh(card);
-            var overlay = ancient.GetNode<Control>(Portrait.SpineOverlayNodeName);
-            ulong oldId = overlay.GetInstanceId();
+            var face = card.GetNode<CznCardSkinFace>(FacePath);
+            var slot = face.GetNode<Control>("LiveArtSlot");
+            var art = face.GetNode<TextureRect>("Art");
+            var root = Assert.Single(slot.GetChildren());
+            Assert.NotNull(root.GetNode<SubViewport>("ViewportContainer/SubViewport"));
             Refresh(card);
-            Assert.Equal(oldId, ancient.GetNode<Control>(Portrait.SpineOverlayNodeName).GetInstanceId());
-            card.Model = second;
-            Refresh(card);
-            Assert.False(GodotObject.IsInstanceValid(overlay));
-            Assert.NotEqual(oldId, ancient.GetNode<Control>(Portrait.SpineOverlayNodeName).GetInstanceId());
+            Assert.Same(root, Assert.Single(slot.GetChildren()));
+            MeiLinSharedSettings.SetDynamicCardPortraitsEnabled(false, persist: false);
+            Assert.Empty(slot.GetChildren());
+            Assert.True(art.Visible);
+            Assert.NotNull(art.Texture);
+            MeiLinSharedSettings.SetDynamicCardPortraitsEnabled(true, persist: false);
+            Assert.Single(slot.GetChildren());
             card.OnFreedToPool();
+            Assert.Null(card.GetNodeOrNull<Node>(FacePath));
+            Assert.Empty(slot.GetChildren());
             Assert.Null(card.GetNode<TextureRect>("%Portrait").Texture);
-            Assert.Null(ancient.GetNodeOrNull<Control>(Portrait.SpineOverlayNodeName));
-            Assert.Same(ancient, foreign.GetParent());
-            card.Model = vanilla;
-            Refresh(card);
-            AssertForeignUntouched(card, portraitFirst: true);
         }
         finally
         {
             card.Free();
             MeiLinSharedSettings.SetDynamicCardPortraitsEnabled(previous, persist: false);
-        }
-    }
-
-    private static void AssertForeignUntouched(NCard card, bool portraitFirst)
-    {
-        var normal = card.GetNode<TextureRect>("%Portrait");
-        var ancient = card.GetNode<TextureRect>("%AncientPortrait");
-        var foreign = new Control { Name = Prefix + "CostLine", Visible = false };
-        var oldTexture = normal.Texture;
-        bool oldVisibility = normal.Visible, oldClip = ancient.ClipContents;
-        card.Body.AddChild(foreign);
-        try
-        {
-            normal.Texture = null;
-            normal.Visible = false;
-            ancient.ClipContents = false;
-            if (portraitFirst) Portrait.RemoveSpineOverlay(card);
-            Frame.PrepareForBaseVisuals(card);
-            Frame.Apply(card);
-            Frame.CleanupPooledCard(card);
-            Portrait.Apply(card);
-            if (!portraitFirst) Portrait.RemoveSpineOverlay(card);
-            Assert.Null(normal.Texture);
-            Assert.False(normal.Visible);
-            Assert.False(ancient.ClipContents);
-            Assert.Same(card.Body, foreign.GetParent());
-            Assert.False(foreign.Visible);
-        }
-        finally
-        {
-            if (GodotObject.IsInstanceValid(foreign)) foreign.Free();
-            normal.Texture = oldTexture;
-            normal.Visible = oldVisibility;
-            ancient.ClipContents = oldClip;
         }
     }
 
@@ -192,33 +161,25 @@ public sealed class CardVisualOwnershipTests : CombatTestSuite
             Refresh(reference);
             var marker = new Control { Name = "UnrelatedSkinMarker", Modulate = Colors.Teal, Visible = false };
             card.Body.AddChild(marker);
-            const string meiCost = "MeiLinChaosCostLine", yukiCost = "YukiChaosCostLine";
-
-            Control TakeOver(CardModel model, string active, string departed)
+            void TakeOver(CardModel model)
             {
                 card.Model = model;
                 Refresh(card);
-                var cost = card.Body.GetNode<Control>(active);
-                Assert.NotNull(cost);
-                Assert.Null(card.Body.GetNodeOrNull<Control>(departed));
-                Assert.Equal(model.Portrait, card.GetNode<TextureRect>("%AncientPortrait").Texture);
+                var face = card.GetNode<CznCardSkinFace>(FacePath);
+                Assert.True(CznCardSkinRegistry.TryResolveForCard(card, out var spec));
+                Assert.Equal(spec!.StaticTexturePath, face.GetNode<TextureRect>("Art").Texture.ResourcePath);
                 Refresh(card);
-                Assert.Same(cost, card.Body.GetNode<Control>(active));
+                Assert.Same(face, card.GetNode<CznCardSkinFace>(FacePath));
                 Assert.Equal(Colors.Teal, marker.Modulate);
                 Assert.False(marker.Visible);
-                return cost;
             }
 
-            var meiFirst = TakeOver(meilin, meiCost, yukiCost);
-            var yukiSecond = TakeOver(yuki, yukiCost, meiCost);
-            Assert.False(GodotObject.IsInstanceValid(meiFirst));
-            var meiThird = TakeOver(meilin, meiCost, yukiCost);
-            Assert.False(GodotObject.IsInstanceValid(yukiSecond));
+            TakeOver(meilin);
+            TakeOver(yuki);
+            TakeOver(meilin);
             card.Model = vanilla;
             Refresh(card);
-            Assert.False(GodotObject.IsInstanceValid(meiThird));
-            Assert.Null(card.Body.GetNodeOrNull<Control>(meiCost));
-            Assert.Null(card.Body.GetNodeOrNull<Control>(yukiCost));
+            Assert.Null(card.GetNodeOrNull<Node>(FacePath));
             foreach (string path in new[] { "%Portrait", "%AncientPortrait", "%EnergyIcon", "%Frame" })
             {
                 var actual = card.GetNode<TextureRect>(path);
@@ -230,7 +191,6 @@ public sealed class CardVisualOwnershipTests : CombatTestSuite
             Assert.Same(card.Body, marker.GetParent());
             Assert.Equal(Colors.Teal, marker.Modulate);
             Assert.False(marker.Visible);
-            AssertForeignUntouched(card, portraitFirst: true);
             if (viewport != null)
                 await CompareVanillaRendering(viewport, card, reference);
         }

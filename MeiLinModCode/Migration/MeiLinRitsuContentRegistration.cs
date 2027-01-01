@@ -1,3 +1,6 @@
+using cznlib.Cards;
+using MeiLinMod.MeiLinModCode.Config;
+using MeiLinMod.MeiLinModCode.Extensions;
 ﻿using System.Reflection;
 using MeiLinMod.MeiLinModCode.Migration;
 using MeiLinMod.MeiLinModCode.Cards;
@@ -12,6 +15,7 @@ namespace MeiLinMod.MeiLinModCode.Migration;
 
 internal static class MeiLinRitsuContentRegistration
 {
+    private static IDisposable? _cardFaces;
     private static readonly MethodInfo ApplyFixedPublicEntryForModelMethod =
         typeof(ModContentRegistry).GetMethod(
             "ApplyFixedPublicEntryForModel",
@@ -27,12 +31,17 @@ internal static class MeiLinRitsuContentRegistration
         ApplyLegacyPublicEntry(registry, typeof(Character.MeiLinMod));
         registry.RegisterCharacter<Character.MeiLinMod>();
 
+        var faces = new Dictionary<string, CznCardSkinSpec>(StringComparer.OrdinalIgnoreCase);
         foreach (var type in GetConcreteTypes(assembly))
         {
             if (typeof(MeiLinModCard).IsAssignableFrom(type))
             {
                 var poolType = type.GetCustomAttribute<PoolAttribute>(inherit: true)?.PoolType ?? typeof(MeiLinModCardPool);
-                registry.RegisterCard(poolType, type, LegacyPublicEntry(type));
+                string stem = ModContentRegistry.NormalizePublicStem(type.Name);
+                string key = $"MEILINMOD_{stem}";
+                registry.RegisterCard(poolType, type, ModelPublicEntryOptions.FromFullPublicEntry(key));
+                faces.Add(key, CznCardSkinAssets.FromCharacterAssets(MainFile.ModId, type.ToSnakeCaseAssetStem(),
+                    static () => MeiLinModConfig.UseChaosCardDynamicPortraits));
                 continue;
             }
 
@@ -56,6 +65,9 @@ internal static class MeiLinRitsuContentRegistration
                 registry.RegisterPower(type);
             }
         }
+
+        _cardFaces?.Dispose();
+        _cardFaces = CznCardSkinRegistry.RegisterCardDefaults(MainFile.ModId, faces);
     }
 
     private static IEnumerable<Type> GetConcreteTypes(Assembly assembly)

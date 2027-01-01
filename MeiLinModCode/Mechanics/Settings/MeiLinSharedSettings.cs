@@ -170,6 +170,7 @@ public static class MeiLinSharedSettings
         EnsureSettingsLoaded();
         _dynamicCardPortraitsEnabled = value;
         SetSharedBool(SharedDynamicCardPortraitsKey, value);
+        cznlib.Cards.CznCardSkinRegistry.RefreshCardPortraits();
         if (persist)
             Save();
     }

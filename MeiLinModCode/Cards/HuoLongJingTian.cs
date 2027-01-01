@@ -32,13 +32,6 @@ public class HuoLongJingTian() : MeiLinModCard(2, CardType.Attack, CardRarity.Ra
 
     public override string PortraitPath => IdPortraitPath;
     public override string CustomPortraitPath => IdBigPortraitPath;
-    public override string? CustomSpinePortraitScenePath =>
-        "res://MeiLinMod/scenes/cards/huo_long_jing_tian_dynamic.tscn";
-    public override SpinePortraitSlot CustomSpinePortraitSlot => SpinePortraitSlot.Ancient;
-    public override bool UseCustomAncientFrame => true;
-    public override bool UsesDynamicChaosFrame => true;
-    public override string? CustomAncientBorderMaterialPath => ChaosAncientFrameMaterialPath;
-    public override string? CustomAncientBannerMaterialPath => ChaosAncientBannerMaterialPath;
 
     // This card owns its complete UG timeline; do not enqueue a normal attack.
     public override Task BeforeCardPlayed(CardPlay cardPlay) => Task.CompletedTask;

@@ -1,5 +1,5 @@
 using cznlib.Runtime;
-using cznlib.Warmup;
+using cznlib.Cards;
 using Godot;
 using Godot.Bridge;
 using MegaCrit.Sts2.Core.Modding;
@@ -37,9 +37,7 @@ public partial class MainFile : Node
         if (!_portraitsPreloaded && MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseChaosCardDynamicPortraits)
         {
             _portraitsPreloaded = true;
-            CznScenePrewarmer.EnqueueRange(
-                CardSpinePortraitPatch.GetDynamicPortraitScenePaths(),
-                CardSpinePortraitPatch.SeedScene);
+            CznCardSkinRegistry.PrewarmCardPortraits(ModId);
         }
 
         if (!MeiLinMod.MeiLinModCode.Config.MeiLinModConfig.UseCombatEffects)

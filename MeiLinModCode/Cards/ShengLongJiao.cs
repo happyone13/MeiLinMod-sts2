@@ -22,12 +22,6 @@ public class ShengLongJiao() : MeiLinModCard(2, CardType.Attack, CardRarity.Unco
 
     public override string PortraitPath => IdPortraitPath;
     public override string CustomPortraitPath => IdBigPortraitPath;
-    public override string? CustomSpinePortraitScenePath => "res://MeiLinMod/scenes/cards/sheng_long_jiao_dynamic.tscn";
-    public override SpinePortraitSlot CustomSpinePortraitSlot => SpinePortraitSlot.Ancient;
-    public override bool UseCustomAncientFrame => true;
-    public override bool UsesDynamicChaosFrame => true;
-    public override string? CustomAncientBorderMaterialPath => ChaosAncientFrameMaterialPath;
-    public override string? CustomAncientBannerMaterialPath => ChaosAncientBannerMaterialPath;
 
     protected override void AddExtraArgsToDescription(LocString description)
     {

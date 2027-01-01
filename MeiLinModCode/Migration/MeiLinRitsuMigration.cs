@@ -68,17 +68,6 @@ internal static class MeiLinRitsuMigration
         scenePatcher.RegisterPatch<RestSiteCharacterAnimationFallbackPatch>();
         scenePatcher.PatchAll();
 
-        var cardVisualPatcher = RitsuLibFramework.CreatePatcher(MainFile.ModId, "optional-card-visual", "optional card visuals");
-        cardVisualPatcher.RegisterPatch<CardCustomAncientFrameEnterTreePatch>();
-        cardVisualPatcher.RegisterPatch<CardCustomAncientFrameFreedToPoolPatch>();
-        cardVisualPatcher.RegisterPatch<CardCustomAncientFrameReadyPatch>();
-        cardVisualPatcher.RegisterPatch<CardCustomAncientFrameReloadPatch>();
-        cardVisualPatcher.RegisterPatch<CardCustomAncientFrameUpdateVisualsPatch>();
-        cardVisualPatcher.RegisterPatch<CardSpinePortraitEnterTreePatch>();
-        cardVisualPatcher.RegisterPatch<CardSpinePortraitReloadPatch>();
-        cardVisualPatcher.RegisterPatch<CardSpinePortraitUpdateVisualsPatch>();
-        cardVisualPatcher.PatchAll();
-
         var contentPatcher = RitsuLibFramework.CreatePatcher(MainFile.ModId, "optional-content", "optional content");
         contentPatcher.RegisterPatch<GloomyEscapeCardBeforeCombatStartPatch>();
         contentPatcher.RegisterPatch<ArchaicToothAfterObtainedMeiLinPatch>();
@@ -92,7 +81,7 @@ internal static class MeiLinRitsuMigration
         contentPatcher.RegisterPatch<TouchOfOrobasMeiLinPatch>();
         contentPatcher.PatchAll();
 
-        MainFile.Logger.Info("[MeiLinRitsuMigration] Optional patchers registered: ui, audio, overlay, combat-animation, scene, card-visual, content.");
+        MainFile.Logger.Info("[MeiLinRitsuMigration] Optional patchers registered: ui, audio, overlay, combat-animation, scene, content.");
     }
 
     private static void RegisterSettingsPage()

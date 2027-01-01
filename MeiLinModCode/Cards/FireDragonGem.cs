@@ -13,13 +13,6 @@ namespace MeiLinMod.MeiLinModCode.Cards;
 public class FireDragonGem() : MeiLinModCard(1, CardType.Power, CardRarity.Basic, TargetType.Self)
 {
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Innate];
-    public override string? CustomSpinePortraitScenePath =>
-        "res://MeiLinMod/scenes/cards/fire_dragon_gem_dynamic.tscn";
-    public override SpinePortraitSlot CustomSpinePortraitSlot => SpinePortraitSlot.Ancient;
-    public override bool UseCustomAncientFrame => true;
-    public override bool UsesDynamicChaosFrame => true;
-    public override string? CustomAncientBorderMaterialPath => ChaosAncientFrameMaterialPath;
-    public override string? CustomAncientBannerMaterialPath => ChaosAncientBannerMaterialPath;
     protected override string? CombatTimelineName => "u1_buff";
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)

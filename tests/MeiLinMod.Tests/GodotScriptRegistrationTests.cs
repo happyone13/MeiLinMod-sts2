@@ -84,8 +84,7 @@ public sealed class GodotScriptRegistrationTests : CombatTestSuite
             "ScriptManagerBridge.LookupScriptsInAssembly(assembly);",
             "MeiLinSharedSettings.EnsureSettingsLoaded();",
             "internal static void PreloadCharacterEffects()",
-            "CardSpinePortraitPatch.GetDynamicPortraitScenePaths()",
-            "CardSpinePortraitPatch.SeedScene",
+            "CznCardSkinRegistry.PrewarmCardPortraits(ModId)",
             "CznRuntime.PrewarmRunScene(MeiLinUgPresentation.ScenePath)",
             "CznRuntime.PrewarmRunScene(MeiLinUxPresentation.ScenePath)",
             "MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths()",
@@ -97,8 +96,6 @@ public sealed class GodotScriptRegistrationTests : CombatTestSuite
         AssertInOrder(characterSource, "TryCreateCreatureVisuals()", "MainFile.PreloadCharacterEffects();");
         AssertResourcePathExists(MeiLinUgPresentation.ScenePath);
         AssertResourcePathExists(MeiLinUxPresentation.ScenePath);
-        foreach (var scenePath in CardSpinePortraitPatch.GetDynamicPortraitScenePaths())
-            AssertResourcePathExists(scenePath);
 
         var commands = MeiLinCommandVfxCoordinator.GetAllConfiguredScenePaths().ToArray();
         Assert.NotEmpty(commands);

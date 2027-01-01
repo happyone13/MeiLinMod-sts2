@@ -15,21 +15,11 @@ using STS2RitsuLib.Scaffolding.Content;
 
 namespace MeiLinMod.MeiLinModCode.Cards;
 
-public enum SpinePortraitSlot
-{
-    Normal,
-    Ancient
-}
-
 [Pool(typeof(MeiLinModCardPool))]
 public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, TargetType target) :
     ModCardTemplate(cost, type, rarity, target)
 {
     protected bool UltimateCinematicPlayedForCurrentPlay { get; private set; }
-    protected const string ChaosAncientFrameMaterialPath =
-        "res://MeiLinMod/materials/cards/frames/card_frame_chaos_mat.tres";
-    protected const string ChaosAncientBannerMaterialPath =
-        "res://MeiLinMod/materials/cards/banners/card_banner_chaos_mat.tres";
 
     protected string IdPortraitPath => $"{GetType().ToSnakeCaseAssetStem()}.png".CardImagePathOrDefault();
     // Static and full-art slots share the same 606x852 source image, matching YukiMod's
@@ -45,12 +35,6 @@ public abstract class MeiLinModCard(int cost, CardType type, CardRarity rarity, 
 
     //Uses card_portraits/card_name.png as image path. These should be smaller images.
     public override string? CustomBetaPortraitPath => null;
-    public virtual string? CustomSpinePortraitScenePath => null;
-    public virtual SpinePortraitSlot CustomSpinePortraitSlot => SpinePortraitSlot.Ancient;
-    public virtual bool UseCustomAncientFrame => true;
-    public virtual bool UsesDynamicChaosFrame => false;
-    public override string? CustomAncientBorderMaterialPath => ChaosAncientFrameMaterialPath;
-    public override string? CustomAncientBannerMaterialPath => ChaosAncientBannerMaterialPath;
     protected virtual string? CombatTimelineName => Type switch
     {
         CardType.Power => "u4_buff",
