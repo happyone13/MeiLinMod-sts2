@@ -45,8 +45,8 @@ public sealed class DeathAnimationCueTests : CombatTestSuite
             {
                 await tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var image = tree.Root.GetTexture().GetImage();
-                Assert.Equal(Error.Ok, image.SavePng(
-                    Path.Combine(RepositoryRoot(), "tmp", "migration113-fixed", "death-animation.png")));
+                var output = Directory.CreateDirectory(Path.Combine(RepositoryRoot(), "tmp", "migration113-fixed"));
+                Assert.Equal(Error.Ok, image.SavePng(Path.Combine(output.FullName, "death-animation.png")));
             }
         }
         finally

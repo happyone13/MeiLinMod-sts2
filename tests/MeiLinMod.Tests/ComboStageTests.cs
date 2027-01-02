@@ -7,7 +7,6 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
-using STS2RitsuLib.Scaffolding.Godot;
 using TestTheSpire;
 using Xunit;
 using MegaCrit.Sts2.Core.Commands;
@@ -90,10 +89,9 @@ public sealed class ComboStageTests : CombatTestSuite
             prefs.FastMode = Enum.Parse<FastModeType>(mode);
             MeiLinSharedSettings.SetCombatEffectsEnabled(true, persist: false);
             MeiLinSharedSettings.SetVoiceVolume(0, persist: false);
-            var path = ((Character)Player.Character).CustomVisualsPath!;
-            var actor = CreateCreature(Player.Creature, path, 230);
-            CreateCreature(EnemyAt(0), path, 810);
-            CreateCreature(EnemyAt(1), path, 1370);
+            var actor = CreateCreature(Player.Creature, 230);
+            CreateCreature(EnemyAt(0), 810);
+            CreateCreature(EnemyAt(1), 1370);
             harmony.Patch(AccessTools.PropertyGetter(typeof(NCombatRoom), "Instance"),
                 prefix: new HarmonyMethod(typeof(ComboStageTests), nameof(RoomInstance)));
             harmony.Patch(AccessTools.Method(typeof(Cmd), nameof(Cmd.CustomScaledWait)),
@@ -101,6 +99,11 @@ public sealed class ComboStageTests : CombatTestSuite
             Assert.Same(room, NCombatRoom.Instance);
             Assert.Same(actor, room.GetCreatureNode(Player.Creature));
             Assert.True(actor.HasSpineAnimation);
+            // Direct attack tracks can still play when another skin replaces the idle state machine.
+            actor.SetAnimationTrigger("Idle");
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            Assert.Equal("idle", actor.SpineAnimation.GetCurrentAnimationName());
             var model = (Node2D)AccessTools.Method(typeof(MeiLinAttackMovementController), "GetModelRoot")
                 .Invoke(null, [actor])!;
             var home = model.GlobalPosition;
@@ -152,13 +155,15 @@ public sealed class ComboStageTests : CombatTestSuite
                 MeiLinAttackMovementController.ReturnImmediatelyForNonAttack(Player.Creature);
             }
 
-            NCreature CreateCreature(Creature entity, string path, float x)
+            NCreature CreateCreature(Creature entity, float x)
             {
                 var node = GD.Load<PackedScene>("res://scenes/combat/creature.tscn").Instantiate<NCreature>();
-                var visuals = RitsuGodotNodeFactories.CreateFromScenePath<NCreatureVisuals>(path);
+                // Creature.CreateVisuals returns null in TestMode. Use the same model factories directly.
+                var visuals = entity.Player?.Character.CreateVisuals() ?? entity.Monster!.CreateVisuals();
                 AccessTools.Property(typeof(NCreature), "Entity").SetValue(node, entity);
                 AccessTools.Property(typeof(NCreature), "Visuals").SetValue(node, visuals);
                 scene.AddChild(node);
+                node.Hitbox.MouseFilter = Control.MouseFilterEnum.Ignore;
                 node.Position = new Vector2(x, 650);
                 ((List<NCreature>)AccessTools.Field(typeof(NCombatRoom), "_creatureNodes").GetValue(room)!).Add(node);
                 return node;
@@ -175,6 +180,12 @@ public sealed class ComboStageTests : CombatTestSuite
             room.Free();
             _room = null;
             harmony.UnpatchAll(harmony.Id);
+            // CreateVisuals schedules run scenes even for Instant. Leave no worker from
+            // this fixture for the next battle to collect after the run has changed.
+            var deadline = Time.GetTicksMsec() + 15000;
+            while (!cznlib.Warmup.CznScenePrewarmer.IsIdle && Time.GetTicksMsec() < deadline)
+                await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            Assert.True(cznlib.Warmup.CznScenePrewarmer.IsIdle);
         }
     }
 }

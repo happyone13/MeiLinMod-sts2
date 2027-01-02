@@ -5,6 +5,7 @@ using MeiLinMod.MeiLinModCode.Powers;
 using MegaCrit.Sts2.Core.Animation;
 using MegaCrit.Sts2.Core.Bindings.MegaSpine;
 using MegaCrit.Sts2.Core.Entities.Characters;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Relics;
@@ -82,6 +83,10 @@ public class MeiLinMod : ModCharacterTemplate<MeiLinModCardPool, MeiLinModRelicP
         "vfx/vfx_bloody_impact",
         "vfx/vfx_rock_shatter"
     ];
+
+    // A later skin patch on CharacterModel can bypass the shared RitsuLib factory.
+    public override CreatureAnimator GenerateAnimator(MegaSprite controller, Creature creature) =>
+        SetupCustomCreatureAnimator(controller) ?? base.GenerateAnimator(controller, creature);
 
     protected override CreatureAnimator? SetupCustomCreatureAnimator(MegaSprite controller)
     {
