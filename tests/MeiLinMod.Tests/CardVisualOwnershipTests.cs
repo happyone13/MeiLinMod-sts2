@@ -145,6 +145,77 @@ public sealed class CardVisualOwnershipTests : CombatTestSuite
     private static void Refresh(NCard card) => card.UpdateVisuals(PileType.Hand, CardPreviewMode.Normal);
 
     [YukiLoadedFact]
+    public async Task CoLoaded_dynamic_faces_follow_the_profile_preview_and_pile_of_the_same_card()
+    {
+        await Play(await AddToHand<DefendMeilin>());
+        var gem = await AddToHand<FireDragonGem>();
+        var yukiType = YukiAssembly()!.GetType("YukiMod.YukiModCode.Cards.BaDao", throwOnError: true)!;
+        var draw = Combat.CreateCard(ModelDb.GetById<CardModel>(ModelDb.GetId(yukiType)), Player);
+        await CardPileCmd.AddGeneratedCardToCombat(draw, PileType.Hand, Player, CardPilePosition.Top);
+        var registry = typeof(CznCardSkinRegistry);
+        var saved = (CznCardSkinPreferences)HarmonyLib.AccessTools.Property(registry, "Preferences").GetValue(null)!;
+        var host = registry.Assembly.GetType("cznlib.Cards.CznCardSkinHost", throwOnError: true)!;
+        var preview = HarmonyLib.AccessTools.Method(host, "SetPreviewOverride");
+        var clear = HarmonyLib.AccessTools.Method(host, "ClearPreviewOverride");
+        var card = CreateCard();
+        bool dynamic = MeiLinSharedSettings.DynamicCardPortraitsEnabled;
+        try
+        {
+            MeiLinSharedSettings.SetDynamicCardPortraitsEnabled(true, persist: false);
+            var original = new CznCardSkinPreferences();
+            original.SelectedSkinByCard[gem.Id.Entry] = "MeiLinMod:base";
+            original.SelectedSkinByCard[draw.Id.Entry] = "YukiMod:base";
+            CznCardSkinRegistry.LoadPreferences(original);
+            Assert.True(CznCardSkinRegistry.TryResolve(draw, out var blade));
+            Assert.True(CznCardSkinRegistry.TryResolve(gem, out var dragon));
+            Assert.NotNull(blade!.SpineScenePath);
+            Assert.NotNull(dragon!.SpineScenePath);
+            var alternate = dragon with { StaticTexturePath = blade.StaticTexturePath, SpineScenePath = null };
+            using var external = CznCardSkinRegistry.RegisterCardSkinOption("test-manager", gem.Id.Entry,
+                new CznCardSkinOption("test:alt", "Alternate", alternate));
+            foreach (var model in new CardModel[] { gem, draw, gem })
+            {
+                card.Model = model;
+                foreach (var pile in new[] { PileType.Deck, PileType.None, PileType.Hand, PileType.Play,
+                             PileType.Hand, PileType.Discard, PileType.Draw, PileType.Exhaust, PileType.Hand })
+                {
+                    card.UpdateVisuals(pile, CardPreviewMode.Normal);
+                    var face = card.GetNode<CznCardSkinFace>(FacePath);
+                    bool live = pile is PileType.Hand or PileType.Play or PileType.None;
+                    Assert.Equal(live ? 1 : 0, face.GetNode<Control>("LiveArtSlot").GetChildCount());
+                    Assert.NotEmpty(face.GetNode<Label>("Header/TitleLabel").Text);
+                }
+                card.UpdateVisuals(PileType.None, CardPreviewMode.Upgrade);
+                Assert.NotNull(card.GetNodeOrNull<CznCardSkinFace>(FacePath));
+                Refresh(card);
+            }
+            var other = new CznCardSkinPreferences();
+            other.SelectedSkinByCard[gem.Id.Entry] = "test:alt";
+            CznCardSkinRegistry.LoadPreferences(other);
+            Refresh(card);
+            Assert.Equal(blade.StaticTexturePath, card.GetNode<TextureRect>(FacePath + "/Art").Texture.ResourcePath);
+            Assert.Empty(card.GetNode<Control>(FacePath + "/LiveArtSlot").GetChildren());
+            preview.Invoke(null, [card, null, true]);
+            Assert.True(CznCardSkinRegistry.TryGetPreviewOverride(card, out var vanilla));
+            Assert.Null(vanilla);
+            Assert.Null(card.GetNodeOrNull<Node>(FacePath));
+            CznCardSkinRegistry.LoadPreferences(original);
+            Refresh(card);
+            Assert.Null(card.GetNodeOrNull<Node>(FacePath));
+            clear.Invoke(null, [card]);
+            Refresh(card);
+            Assert.Equal(dragon.StaticTexturePath, card.GetNode<TextureRect>(FacePath + "/Art").Texture.ResourcePath);
+            Assert.Single(card.GetNode<Control>(FacePath + "/LiveArtSlot").GetChildren());
+        }
+        finally
+        {
+            CznCardSkinRegistry.LoadPreferences(saved);
+            MeiLinSharedSettings.SetDynamicCardPortraitsEnabled(dynamic, persist: false);
+            card.Free();
+        }
+    }
+
+    [YukiLoadedFact]
     public async Task CoLoaded_MeiLin_to_Yuki_to_MeiLin_to_vanilla_relinquishes_the_real_card()
     {
         await Play(await AddToHand<DefendMeilin>());

@@ -1,3 +1,4 @@
+using MeiLinMod.MeiLinModCode.Powers;
 using cznlib.Presentation;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using System.Reflection;
@@ -9,6 +10,8 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Saves;
+using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.Models.Monsters;
 using MeiLinMod.MeiLinModCode.Cards;
 using MeiLinMod.MeiLinModCode.Mechanics.Settings;
@@ -24,6 +27,86 @@ public sealed class ReplayAnimationTests : CombatTestSuite
 {
     protected override void ConfigureBattle(CombatTestBattleBuilder battle) => battle
         .Player<MeiLinCharacter>().AddEnemy<BigDummy>().WithSeed("meilin-replay-animation");
+
+    [Theory]
+    [InlineData(typeof(BaoRan), 1)]
+    [InlineData(typeof(CiQuan), 1)]
+    [InlineData(typeof(CunJin), 1)]
+    [InlineData(typeof(CuoGu), 1)]
+    [InlineData(typeof(ErChongTian), 1)]
+    [InlineData(typeof(FaJin), 1)]
+    [InlineData(typeof(HuoLongJingTian), 1)]
+    [InlineData(typeof(HuoYongYuXiaCi), 1)]
+    [InlineData(typeof(KaiTian), 1)]
+    [InlineData(typeof(LianXie), 1)]
+    [InlineData(typeof(LianYun), 6)]
+    [InlineData(typeof(QiPoBaFang), 1)]
+    [InlineData(typeof(QiZhenShanHe), 1)]
+    [InlineData(typeof(RuTao), 1)]
+    [InlineData(typeof(ShanDianWuLianBian), 5)]
+    [InlineData(typeof(ShanHe), 2)]
+    [InlineData(typeof(ShengLongJiao), 1)]
+    [InlineData(typeof(ShouJin), 1)]
+    [InlineData(typeof(ShuangLongChuHai), 2)]
+    [InlineData(typeof(StrikeMeilin), 1)]
+    [InlineData(typeof(YanBao), 1)]
+    [InlineData(typeof(YanLongJiangLin), 3)]
+    [InlineData(typeof(YinSheChuDong), 1)]
+    [InlineData(typeof(YiQiHeCheng), 1)]
+    [InlineData(typeof(ZhuoMaiZhang), 1)]
+    public async Task Actual_play_resolves_the_expected_swings_and_damage_batches(Type modelType, int hits)
+    {
+        var card = Combat.CreateCard(ModelDb.GetById<CardModel>(ModelDb.GetId(modelType)), Player);
+        await CardPileCmd.AddGeneratedCardToCombat(card, PileType.Hand, Player);
+        if (card is KaiTian)
+            await XiangzuCombatState.GainQi(Player.Creature, 1m, Player.Creature, card);
+        if (card is YanLongJiangLin)
+            await PowerCmd.Apply<EmberPower>(new BlockingPlayerChoiceContext(), EnemyAt(0), 3m, Player.Creature, card);
+        await PlayerCmd.SetEnergy(3m, Player);
+        var enemy = EnemyAt(0);
+        int hp = enemy.CurrentHp;
+        bool previous = MeiLinSharedSettings.UltimateCinematicsEnabled;
+        MeiLinSharedSettings.SetUltimateCinematicsEnabled(false, persist: false);
+        try
+        {
+            using var probe = new ReplayProbe(Player.Creature);
+            // KaiTian and RuTao can put themselves straight back into the hand.
+            if (card is KaiTian or RuTao)
+                await EnqueueNetworkAction(new MegaCrit.Sts2.Core.GameActions.PlayCardAction(card, enemy));
+            else
+                await Play(card, card.TargetType == TargetType.AnyEnemy ? enemy : null);
+            var attacks = probe.AttackTriggers.OfType<AttackCommand>()
+                .Where(command => command.ModelSource == card)
+                .ToArray();
+            Assert.Equal(hits, attacks.Length);
+            var commands = attacks.Distinct().ToArray();
+            // Three energy awakens LianYun (2X) and adds ShanHe's separate area attack.
+            Assert.Equal(card is ShanHe ? 2 : 1, commands.Length);
+            Assert.All(commands, command => Assert.Same(Player.Creature, command.Attacker));
+            var batches = commands.SelectMany(command => command.Results).ToArray();
+            Assert.Equal(hits, batches.Length);
+            Assert.All(batches, batch => Assert.NotEmpty(batch));
+            Assert.True(enemy.CurrentHp < hp, $"{card.Id} did not damage its target");
+            Assert.Null(CznAttackContext.CurrentCardAttackFor(Player.Creature));
+        }
+        finally { MeiLinSharedSettings.SetUltimateCinematicsEnabled(previous, persist: false); }
+    }
+
+    [Theory]
+    [InlineData("Normal")]
+    [InlineData("Fast")]
+    [InlineData("Instant")]
+    public async Task Multihit_damage_and_command_cleanup_survive_speed_changes(string speed)
+    {
+        var prefs = SaveManager.Instance.PrefsSave;
+        var previous = prefs.FastMode;
+        try
+        {
+            prefs.FastMode = Enum.Parse<FastModeType>(speed);
+            await Actual_play_resolves_the_expected_swings_and_damage_batches(typeof(ShanDianWuLianBian), 5);
+        }
+        finally { prefs.FastMode = previous; }
+    }
 
     [Fact]
     public async Task All_direct_attack_models_expose_the_exact_command_at_the_animation_trigger()
