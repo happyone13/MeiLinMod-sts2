@@ -44,6 +44,15 @@ Segment(b, left, "attack_play2", 0, true);
 b.StartWithSecond = false;
 Console.WriteLine("PASS scoped hit count, cancellation, replacement and chained single hit");
 
+Animation.PrepareNextAttackContext(a, left);
+Animation.PrepareNextAttackHits(a, 3);
+Segment(a, left, "attack_play1", 2, true);
+var redirected = Animation.ConsumeNextAttackSegment(a, right);
+if (redirected.Target != right || redirected.Command != "attack_play2" || redirected.RemainingSegments != 1)
+    throw new InvalidOperationException("Redirected hit lost its target or combo position");
+Segment(a, left, "attack_play1", 0, false);
+Console.WriteLine("PASS redirected swing leaves subsequent card target and combo intact");
+
 foreach (bool next in new[] { true, true, false })
 {
     Animation.PrepareNextAttackContext(a, left, next);

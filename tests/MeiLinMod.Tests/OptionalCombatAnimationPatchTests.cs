@@ -69,7 +69,8 @@ public sealed class OptionalCombatAnimationPatchTests : CombatTestSuite
         Assert.Contains("!creature.IsPlayer", source);
         Assert.Contains("MeiLinTarget.IsTarget(creature.Player)", source);
         Assert.Contains("return true;", source);
-        Assert.Contains("MeiLinBattleAnimationService.ConsumeNextAttackSegment(creature)", source);
+        Assert.Contains("CznAttackContext.CurrentCardAttackFor(creature)", source);
+        Assert.Contains("MeiLinBattleAnimationService.ConsumeNextAttackSegment(creature, command?.SingleTarget)", source);
         Assert.Contains("MeiLinPresentation.BeginAction(caster)", source);
         Assert.Contains("actionScope.IsCurrent && caster.IsAlive", source);
         Assert.Contains("MeiLinAttackMovementController.MoveToTargetIfNeededAsync(caster, segment.Target)", source);

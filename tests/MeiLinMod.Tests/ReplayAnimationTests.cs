@@ -1,3 +1,5 @@
+using cznlib.Presentation;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using System.Reflection;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
@@ -24,6 +26,36 @@ public sealed class ReplayAnimationTests : CombatTestSuite
         .Player<MeiLinCharacter>().AddEnemy<BigDummy>().WithSeed("meilin-replay-animation");
 
     [Fact]
+    public async Task All_direct_attack_models_expose_the_exact_command_at_the_animation_trigger()
+    {
+        await Play(await AddToHand<DefendMeilin>());
+        var models = typeof(DefendMeilin).Assembly.GetTypes()
+            .Where(t => !t.IsAbstract && typeof(MeiLinModCard).IsAssignableFrom(t))
+            .Select(t => ModelDb.GetById<CardModel>(ModelDb.GetId(t)))
+            .Where(card => card.Type == CardType.Attack).ToArray();
+        Assert.Equal(25, models.Length);
+        using var probe = new ReplayProbe(Player.Creature);
+        var context = new ThrowingPlayerChoiceContext();
+        foreach (var model in models)
+        {
+            var card = Combat.CreateCard(model, Player);
+            // Isolate routing from the card's own costs, choices, hit count and cinematics.
+            var attack = DamageCmd.Attack(1m).FromCard(card, null);
+            if (card.TargetType == TargetType.AllEnemies)
+                attack.TargetingAllOpponents(Combat);
+            else
+            {
+                Assert.Equal(TargetType.AnyEnemy, card.TargetType);
+                attack.Targeting(EnemyAt(0));
+            }
+            await attack.Execute(context);
+            Assert.Same(attack, probe.AttackTriggers.LastOrDefault());
+            Assert.Null(CznAttackContext.CurrentCardAttackFor(Player.Creature));
+        }
+        Assert.Equal(25, probe.AttackTriggers.Count);
+    }
+
+    [Fact]
     public async Task Replays_keep_all_damage_and_replaying_the_card_again_starts_a_new_animation()
     {
         var card = await AddToHand<StrikeMeilin>();
@@ -39,7 +71,8 @@ public sealed class ReplayAnimationTests : CombatTestSuite
 
         Assert.Equal(hpBefore - 6m * damage, (decimal)EnemyAt(0).CurrentHp);
         Assert.Equal(new[] { false, true, true, false, true, true }, probe.Plays.Select(p => p.Skip).ToArray());
-        Assert.Equal(6, probe.AttackTriggers);
+        Assert.Equal(6, probe.AttackTriggers.Count);
+        Assert.All(probe.AttackTriggers, command => Assert.Same(card, command?.ModelSource));
         Assert.Equal(6, probe.AttackerAnimations.Count);
         Assert.All(probe.AttackerAnimations, enabled => Assert.True(enabled));
         Assert.Equal(8, probe.ReplayHitCallbacks.Count);
@@ -77,7 +110,7 @@ public sealed class ReplayAnimationTests : CombatTestSuite
         private readonly Creature _owner;
         private readonly Harmony _harmony = new("MeiLinMod.Tests.ReplayVisualProbe");
         public List<(CardModel Card, bool Skip)> Plays { get; } = [];
-        public int AttackTriggers { get; private set; }
+        public List<AttackCommand?> AttackTriggers { get; } = [];
         public List<bool> AttackerAnimations { get; } = [];
         public List<bool> ReplayHitCallbacks { get; } = [];
 
@@ -121,7 +154,7 @@ public sealed class ReplayAnimationTests : CombatTestSuite
         private static void CountTrigger(Creature creature, string triggerName)
         {
             if (_active is { } probe && creature == probe._owner && triggerName == "Attack")
-                probe.AttackTriggers++;
+                probe.AttackTriggers.Add(CznAttackContext.CurrentCardAttackFor(creature));
         }
 
         private static void BeforeAttack(AttackCommand __instance)

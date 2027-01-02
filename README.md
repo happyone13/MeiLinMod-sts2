@@ -8,7 +8,7 @@
 - Godot 4.5.1 Mono
 - .NET 9
 - STS2.RitsuLib 0.6.26
-- cznlib 1.6.5
+- cznlib 1.6.6
 
 MeiLinMod 不依赖 BaseLib。攻击位移、连续攻击衔接、命中等待、四段烟尘和脚步音、治疗、格挡、受击、双方破盾、新增原版状态、卡牌外观和梅玲皮肤选择使用 cznlib 的共享 API。卡牌结算、出手时机、语音和角色专属时间轴仍由 MeiLinMod 控制。
 

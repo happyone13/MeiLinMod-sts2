@@ -166,7 +166,9 @@ public static class MeiLinBattleAnimationService
             return For(_lastCaster).Target;
     }
 
-    public static AttackSegment ConsumeNextAttackSegment(Creature caster)
+    public static AttackSegment ConsumeNextAttackSegment(Creature caster) => ConsumeNextAttackSegment(caster, null);
+
+    internal static AttackSegment ConsumeNextAttackSegment(Creature caster, Creature? commandTarget)
     {
         lock (Sync)
         {
@@ -193,7 +195,8 @@ public static class MeiLinBattleAnimationService
             return new AttackSegment
             {
                 Command = state.Commands[index],
-                Target = ValidateTargetInCombat(state.ActiveTarget, state.Combat),
+                // A redirected hit only changes this swing. Keep the card target for later manual triggers.
+                Target = ValidateTargetInCombat(commandTarget ?? state.ActiveTarget, state.Combat),
                 RemainingSegments = state.Commands.Count - state.Index,
                 IsFirstSegment = index == 0,
                 HasFollowingPlay = state.HasFollowingPlay

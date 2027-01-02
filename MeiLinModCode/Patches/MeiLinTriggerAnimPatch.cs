@@ -1,3 +1,4 @@
+using cznlib.Presentation;
 using MeiLinMod.MeiLinModCode.Character;
 using MeiLinMod.MeiLinModCode.Mechanics.CardHoldOverlay;
 using MeiLinMod.MeiLinModCode.Services;
@@ -44,7 +45,8 @@ public sealed class MeiLinTriggerAnimPatch : IPatchMethod
             return false;
         }
 
-        var segment = MeiLinBattleAnimationService.ConsumeNextAttackSegment(creature);
+        var command = CznAttackContext.CurrentCardAttackFor(creature);
+        var segment = MeiLinBattleAnimationService.ConsumeNextAttackSegment(creature, command?.SingleTarget);
         MainFile.Logger.Info(
             $"[MeiLinTriggerAnimPatch] Attack trigger intercepted. command={segment.Command}, remaining={segment.RemainingSegments}, hasTarget={segment.Target != null}");
 
