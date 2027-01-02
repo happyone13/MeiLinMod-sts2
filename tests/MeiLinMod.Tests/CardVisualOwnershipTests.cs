@@ -69,7 +69,13 @@ public sealed class CardVisualOwnershipTests : CombatTestSuite
             var face = card.GetNode<CznCardSkinFace>(FacePath);
             Assert.True(face.Visible);
             var cost = face.GetNode<Label>("Header/EnergyGroup/EnergyLabel");
+            var description = face.GetNode<RichTextLabel>("DescriptionLabel");
+            card.UpdateVisuals(PileType.None, CardPreviewMode.Normal);
+            Assert.Contains("5", description.GetParsedText());
             owned.UpgradeInternal();
+            card.UpdateVisuals(PileType.None, CardPreviewMode.Upgrade);
+            Assert.Same(face, card.GetNode<CznCardSkinFace>(FacePath));
+            Assert.Contains("8", description.GetParsedText());
             owned.EnergyCost.SetThisTurn(0);
             Refresh(card);
             Assert.Same(face, card.GetNode<CznCardSkinFace>(FacePath));
